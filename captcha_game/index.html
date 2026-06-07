@@ -1,0 +1,3953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>你是"人机"吗！</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #0b1020;
+      --bg-1: #121f34;
+      --bg-2: #1e3455;
+      --panel: rgba(245, 247, 252, 0.88);
+      --panel-soft: rgba(235, 240, 248, 0.82);
+      --line: rgba(255, 255, 255, 0.1);
+      --blue: #2f81ff;
+      --blue-deep: #155fe2;
+      --red: #ff5c69;
+      --green: #31c36a;
+      --text: #0f172a;
+      --muted: #5d6b83;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(70, 108, 176, 0.26), transparent 38%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-0));
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.16;
+      background:
+        repeating-linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.045) 0,
+          rgba(255, 255, 255, 0.045) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      mix-blend-mode: screen;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.08;
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.75) 0 0.7px, transparent 0.8px),
+        radial-gradient(circle at 80% 60%, rgba(255, 255, 255, 0.6) 0 0.7px, transparent 0.8px);
+      background-size: 24px 24px, 31px 31px;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+    }
+
+    #chrome {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hud-chip {
+      position: absolute;
+      left: 16px;
+      top: calc(16px + env(safe-area-inset-top, 0px));
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      background: rgba(8, 12, 22, 0.44);
+      color: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .captcha-controls {
+      position: absolute;
+      display: none;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .captcha-controls.is-visible {
+      display: flex;
+    }
+
+    .captcha-controls input,
+    .captcha-controls button {
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      outline: none;
+      font-size: 15px;
+      font-family: inherit;
+    }
+
+    .captcha-controls input {
+      width: 128px;
+      padding: 0 14px;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+    }
+
+    .captcha-controls button {
+      min-width: 68px;
+      padding: 0 14px;
+      color: #ffffff;
+      background: linear-gradient(180deg, #3886ff, #2068f3);
+      box-shadow: 0 10px 20px rgba(32, 104, 243, 0.25);
+      font-weight: 700;
+    }
+
+    .captcha-controls button.secondary {
+      color: #1d4ed8;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+    }
+
+    .error-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+      color: #ffffff;
+      text-align: center;
+      font-size: 18px;
+      line-height: 1.7;
+      background: rgba(8, 12, 22, 0.84);
+      backdrop-filter: blur(12px);
+    }
+
+    .error-overlay.is-visible {
+      display: flex;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+      pointer-events: auto;
+      background: rgba(8, 12, 22, 0.78);
+      backdrop-filter: blur(14px);
+    }
+
+    .pause-overlay.is-visible {
+      display: flex;
+    }
+
+    .timeout-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(10px);
+      pointer-events: auto;
+      z-index: 5;
+    }
+
+    .timeout-overlay.is-visible {
+      display: flex;
+    }
+
+    .timeout-overlay img {
+      width: min(100%, 360px);
+      max-height: 72vh;
+      object-fit: contain;
+      border-radius: 18px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .timeout-overlay .timeout-text {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .timeout-overlay .timeout-btn {
+      min-width: 160px;
+      height: 42px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #3886ff, #2068f3);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 14px 30px rgba(32, 104, 243, 0.3);
+    }
+
+    .pause-overlay .pause-title {
+      color: #ffffff;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+
+    .pause-overlay .pause-subtitle {
+      color: rgba(217, 231, 255, 0.72);
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+    }
+
+    .pause-overlay .pause-btn {
+      min-width: 180px;
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(47, 129, 255, 0.85);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: background 0.15s;
+    }
+
+    .pause-overlay .pause-btn:hover {
+      background: rgba(47, 129, 255, 0.95);
+    }
+
+    .pause-overlay .pause-btn.secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: rgba(217, 231, 255, 0.82);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .pause-overlay .pause-btn.secondary:hover {
+      background: rgba(255, 92, 105, 0.5);
+    }
+
+    @media (max-width: 420px) {
+      .pause-overlay .pause-title {
+        font-size: 22px;
+      }
+      .pause-overlay .pause-subtitle {
+        font-size: 12px;
+      }
+      .pause-overlay .pause-btn {
+        min-width: 160px;
+        height: 38px;
+        font-size: 13px;
+      }
+      .pause-overlay {
+        gap: 10px;
+        padding: 16px;
+      }
+
+      .captcha-controls input {
+        width: 100px;
+        height: 38px;
+        font-size: 14px;
+      }
+      .captcha-controls button {
+        height: 38px;
+        font-size: 13px;
+        min-width: 52px;
+        padding: 0 10px;
+      }
+
+      .name-entry input {
+        width: 110px;
+        height: 36px;
+        font-size: 14px;
+      }
+      .name-entry button {
+        height: 36px;
+        font-size: 13px;
+        min-width: 44px;
+        padding: 0 10px;
+      }
+
+      .hud-chip {
+        font-size: 10px;
+        padding: 8px 10px;
+        left: 10px;
+        top: calc(8px + env(safe-area-inset-top, 0px));
+      }
+
+      .keyboard-hint {
+        display: none !important;
+      }
+    }
+
+    .name-entry {
+      position: absolute;
+      display: none;
+      gap: 8px;
+      pointer-events: auto;
+      z-index: 10;
+    }
+
+    .name-entry.is-visible {
+      display: flex;
+    }
+
+    .name-entry input {
+      width: 140px;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      outline: none;
+      font-size: 15px;
+      font-family: inherit;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+    }
+
+    .name-entry button {
+      height: 40px;
+      min-width: 52px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      outline: none;
+      font-size: 14px;
+      font-family: inherit;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(180deg, #38c06a, #1fa850);
+      box-shadow: 0 8px 16px rgba(31, 168, 80, 0.22);
+      cursor: pointer;
+    }
+
+    .name-entry button.secondary {
+      color: rgba(217, 231, 255, 0.88);
+      background: rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+    }
+
+    .keyboard-hint {
+      position: absolute;
+      right: 16px;
+      bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(7, 12, 22, 0.38);
+      color: rgba(255, 255, 255, 0.42);
+      font-size: 10px;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      pointer-events: none;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="stage" aria-label="你是人机吗 互动验证舞台"></canvas>
+    <div id="chrome">
+      <div class="hud-chip" id="statusChip">OFFLINE HUMAN CHECK</div>
+      <div class="captcha-controls" id="captchaControls">
+        <label class="sr-only" for="captchaInput">验证码输入框</label>
+        <input id="captchaInput" type="text" maxlength="4" inputmode="text" autocomplete="off" aria-label="验证码输入框">
+        <button id="captchaRefresh" class="secondary" type="button">换一张</button>
+        <button id="captchaSubmit" type="button">确认</button>
+      </div>
+      <div class="error-overlay" id="errorOverlay">哎呀，出错了，请重启试试吧~</div>
+      <div class="pause-overlay" id="pauseOverlay">
+        <div class="pause-title">游戏已暂停</div>
+        <div class="pause-subtitle">按 Esc 继续 · 选择下方操作</div>
+        <button class="pause-btn" id="pauseResume" type="button">▶ 继续闯关</button>
+        <button class="pause-btn" id="pauseRestart" type="button">🔄 重新本关</button>
+        <button class="pause-btn" id="pausePrev" type="button">◀ 上一关</button>
+        <button class="pause-btn secondary" id="pauseQuit" type="button">✕ 返回选关</button>
+      </div>
+      <div class="timeout-overlay" id="timeoutOverlay">
+        <img id="timeoutImage" src="../325ae1505c3e3c54e356e3ccf44d1226.jpg" alt="验证超时提示图">
+        <div class="timeout-text" id="timeoutText">超时了，休想蒙混过关</div>
+        <button class="timeout-btn" id="timeoutContinue" type="button">继续验证</button>
+      </div>
+      <div class="name-entry" id="nameEntry">
+        <input id="nameInput" type="text" maxlength="12" placeholder="输入名字上榜…" aria-label="输入昵称">
+        <button id="nameSubmit" type="button">上榜</button>
+        <button id="nameSkip" class="secondary" type="button">跳过</button>
+      </div>
+      <div class="keyboard-hint" id="keyboardHint">⌨ Esc 暂停 · Enter 确认 · R 刷新</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const ERROR_TEXT = "哎呀，出错了，请重启试试吧~";
+      const BEST_KEY = "offline-human-check-best";
+      const EMBED_QUERY = new URLSearchParams(window.location.search);
+      const EMBED_MODE = EMBED_QUERY.get("embed") === "1";
+      const EMBED_SINGLE = EMBED_QUERY.get("single") === "1";
+      const EMBED_LEVEL_RAW = parseInt(EMBED_QUERY.get("level") || "0", 10);
+      const EMBED_TIME_LIMIT_MS = 5000;
+      const IMAGE_FILES = {
+        swings: "./images/swing.jpg",
+        stairs: "./images/stairs.jpg",
+        bus: "./images/bus.jpg"
+      };
+      const TUTORIAL_KEY = "offline-human-check-tutorial-done";
+      const SKIP_THRESHOLD = 10;
+      const TAUNT_LINES = [
+        "系统友情提示：这题你已经错得比验证码本身还坚定了。先替你跳过，别再互相消耗。",
+        "连续失误次数已超标。算法开始同情你，本题直接略过，请去下一题碰碰运气。",
+        "你和这道验证题显然没有缘分。窗口组一致决定：跳过，并假装刚才无事发生。",
+        "本题已经被你点出了工伤风险。系统决定主动放行到下一关，麻烦你像个人一点。",
+        "检测到高频错误操作。为了保护双方心态，这一题由系统代为认输并自动跳过。 "
+      ];
+
+      const CHALLENGES_PER_LEVEL = [1, 1, 1, 1, 1];
+      const LEVEL_COUNT = CHALLENGES_PER_LEVEL.length;
+      const TOTAL_CHALLENGES = CHALLENGES_PER_LEVEL.reduce((a, b) => a + b, 0);
+
+      function getLevelStartIndex(levelIndex) {
+        return CHALLENGES_PER_LEVEL.slice(0, levelIndex).reduce((a, b) => a + b, 0);
+      }
+
+      function getLevelInfo(absoluteIndex) {
+        let cumulative = 0;
+        for (let i = 0; i < CHALLENGES_PER_LEVEL.length; i++) {
+          if (absoluteIndex < cumulative + CHALLENGES_PER_LEVEL[i]) {
+            return {
+              levelIndex: i,
+              challengeNo: absoluteIndex - cumulative + 1,
+              totalInLevel: CHALLENGES_PER_LEVEL[i],
+              levelStartIndex: cumulative
+            };
+          }
+          cumulative += CHALLENGES_PER_LEVEL[i];
+        }
+        return null;
+      }
+      const LEVELS = [
+        /* 第一关 — 秋千 */
+        {
+          name: "第一关·初识验证",
+          intro: "秋千图：从 9 个图块中找出秋千座板（两侧两列共 6 个）。",
+          challenges: [
+            makeImageSelect("请选出图中所有带有秋千座板的图块", "秋千座板", "swings", 3, [0, 2, 3, 5, 6, 8], { sx: 300, sy: 534, sw: 467, sh: 467 }, "classic")
+          ]
+        },
+        /* 第二关 — 公交车拼图（原第五关） */
+        {
+          name: "第二关·终极审判",
+          intro: "公交车图：拖动滑块完成拼图。",
+          challenges: [
+            makeJigsaw("拖动滑块让公交车完成拼合。", "bus", { sx: 283, sy: 238, sw: 1070, sh: 677 }, "steam")
+          ]
+        },
+        /* 第三关 — 公交车 */
+        {
+          name: "第三关·按序行事",
+          intro: "公交车图：按正确顺序点击车顶→挡风玻璃→车牌。",
+          challenges: [
+            makeOrderClick("请按顺序点击：车顶→挡风玻璃→车牌。", "bus", { sx: 283, sy: 238, sw: 1070, sh: 677 }, [
+              { x: 500, y: 80, label: "1" },
+              { x: 480, y: 280, label: "2" },
+              { x: 490, y: 500, label: "3" }
+            ], "classic")
+          ]
+        },
+        /* 第四关 — 抽象图形 */
+        {
+          name: "第四关·精准归位",
+          intro: "纯图形题：把三个贴片拖到对应的轮廓上。",
+          challenges: [
+            makeShadowDrag("把贴片拖到对应轮廓上（火箭、小鸭、梨）。", ["rocket", "duck", "pear"], "warning")
+          ]
+        },
+        /* 第五关 — 楼梯（原第二关） */
+        {
+          name: "第五关·火眼金睛",
+          intro: "楼梯图：精准点击蓝色扶手所在的区域。",
+          challenges: [
+            makeHotspot("请点击蓝色扶手所在区域。", "stairs", { sx: 531, sy: 40, sw: 861, sh: 861 }, { x: 200, y: 280, w: 460, h: 350 }, "steam")
+          ]
+        }
+      ];
+      const TUTORIAL_STEPS = [
+        {
+          title: "欢迎来到新手教程",
+          body: "这个验证游戏一共 5 关，每关 1 道题。先完成新手教程，后面的正式关卡才会解锁。",
+          tip: "按 Enter 或点击下方按钮继续"
+        },
+        {
+          title: "先看懂怎么操作",
+          body: "不同关卡会用到点击、拖动、滑块和输入验证码。题目提示会写在窗口顶部，按提示完成即可。",
+          tip: "点错会累计失误，嵌入模式里点错两次或超时都会弹图"
+        },
+        {
+          title: "通关规则",
+          body: "完成教程后才能自由选择后面的关卡。正式闯关中可以暂停、重开和继续存档，但教程没完成前不能跳过。",
+          tip: "准备好了就点击“完成教程”进入选关首页"
+        }
+      ];
+      const CHALLENGES = flattenLevels(LEVELS);
+
+      /* ========== 音效系统 ========== */
+
+      function initAudio() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          app.audioCtx = new AudioCtx();
+        } catch (error) {
+          console.warn("Audio init failed", error);
+        }
+      }
+
+      function unlockAudio() {
+        if (app.audioUnlocked || !app.audioCtx) return;
+        try {
+          if (app.audioCtx.state === "suspended") {
+            app.audioCtx.resume();
+          }
+          app.audioUnlocked = true;
+        } catch (error) {
+          console.warn("Audio unlock failed", error);
+        }
+      }
+
+      function playSound(type) {
+        if (!app.audioCtx || !app.audioUnlocked) return;
+        try {
+          const ctx = app.audioCtx;
+          const now = ctx.currentTime;
+          const gain = ctx.createGain();
+          gain.connect(ctx.destination);
+          gain.gain.setValueAtTime(0.08, now);
+
+          if (type === "click") {
+            const osc = ctx.createOscillator();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(600, now + 0.04);
+            osc.connect(gain);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now);
+            osc.stop(now + 0.06);
+          } else if (type === "success") {
+            [523, 659, 784].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              osc.type = "triangle";
+              const g = ctx.createGain();
+              g.connect(ctx.destination);
+              osc.connect(g);
+              osc.frequency.setValueAtTime(freq, now + i * 0.07);
+              g.gain.setValueAtTime(0.07, now + i * 0.07);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.15);
+              osc.start(now + i * 0.07);
+              osc.stop(now + i * 0.07 + 0.15);
+            });
+          } else if (type === "error") {
+            const osc = ctx.createOscillator();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(80, now + 0.18);
+            osc.connect(gain);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          } else if (type === "slider") {
+            const osc = ctx.createOscillator();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(900, now + 0.2);
+            osc.connect(gain);
+            gain.gain.setValueAtTime(0.03, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now);
+            osc.stop(now + 0.22);
+          } else if (type === "unlock") {
+            [440, 554, 660, 880].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              osc.type = "sine";
+              const g = ctx.createGain();
+              g.connect(ctx.destination);
+              osc.connect(g);
+              osc.frequency.setValueAtTime(freq, now + i * 0.05);
+              g.gain.setValueAtTime(0.06, now + i * 0.05);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.12);
+              osc.start(now + i * 0.05);
+              osc.stop(now + i * 0.05 + 0.12);
+            });
+          } else if (type === "complete") {
+            [523, 659, 784, 1047].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              osc.type = "triangle";
+              const g = ctx.createGain();
+              g.connect(ctx.destination);
+              osc.connect(g);
+              osc.frequency.setValueAtTime(freq, now + i * 0.1);
+              g.gain.setValueAtTime(0.08, now + i * 0.1);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+              osc.start(now + i * 0.1);
+              osc.stop(now + i * 0.1 + 0.35);
+            });
+          }
+        } catch (error) {
+          // 静默处理音频错误
+        }
+      }
+
+      /* ========== 粒子特效系统 ========== */
+
+      function spawnParticles(x, y, count, hueRange, type) {
+        for (let i = 0; i < count; i += 1) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+          const speed = 2 + Math.random() * 6;
+          const hue = hueRange[0] + Math.random() * (hueRange[1] - hueRange[0]);
+          app.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1,
+            life: 1,
+            decay: 0.015 + Math.random() * 0.025,
+            size: type === "star" ? (3 + Math.random() * 5) : (2 + Math.random() * 4),
+            hue,
+            type: type || "circle",
+            gravity: 0.06
+          });
+        }
+      }
+
+      function spawnConfetti() {
+        if (app.confettiActive) return;
+        app.confettiActive = true;
+        app.confettiSpawned = 0;
+        for (let i = 0; i < 70; i += 1) {
+          const hue = Math.random() * 360;
+          app.particles.push({
+            x: Math.random() * app.width,
+            y: -20 - Math.random() * 100,
+            vx: (Math.random() - 0.5) * 3,
+            vy: 1.5 + Math.random() * 3,
+            life: 1,
+            decay: 0.003 + Math.random() * 0.004,
+            size: 6 + Math.random() * 8,
+            hue,
+            type: "confetti",
+            gravity: 0.04,
+            rotation: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 0.15,
+            wobble: Math.random() * 2
+          });
+        }
+      }
+
+      function updateParticles() {
+        for (let i = app.particles.length - 1; i >= 0; i -= 1) {
+          const p = app.particles[i];
+          p.life -= p.decay;
+          if (p.life <= 0) {
+            app.particles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.gravity) p.vy += p.gravity;
+          if (p.type === "confetti") {
+            p.rotation += p.rotSpeed;
+            p.vx += Math.sin(app.tick / 200 + p.wobble) * 0.04;
+          }
+        }
+        if (app.confettiActive && app.particles.filter(p => p.type === "confetti").length === 0 && app.confettiSpawned > 0) {
+          app.confettiActive = false;
+        }
+      }
+
+      function drawParticles() {
+        if (app.particles.length === 0) return;
+        app.particles.forEach(p => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          if (p.type === "confetti") {
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+            ctx.fillStyle = "hsl(" + p.hue + ", 80%, 58%)";
+            ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+          } else if (p.type === "star") {
+            drawStarShape(p.x, p.y, p.size, p.hue);
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+            ctx.fillStyle = "hsl(" + p.hue + ", 85%, 58%)";
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+
+      function drawStarShape(cx, cy, size, hue) {
+        ctx.beginPath();
+        for (let i = 0; i < 5; i += 1) {
+          const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+          const outerX = cx + Math.cos(angle) * size;
+          const outerY = cy + Math.sin(angle) * size;
+          const innerAngle = angle + Math.PI / 5;
+          const innerX = cx + Math.cos(innerAngle) * size * 0.4;
+          const innerY = cy + Math.sin(innerAngle) * size * 0.4;
+          if (i === 0) ctx.moveTo(outerX, outerY);
+          else ctx.lineTo(outerX, outerY);
+          ctx.lineTo(innerX, innerY);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "hsl(" + hue + ", 90%, 62%)";
+        ctx.fill();
+      }
+
+      /* ========== 进度保存 ========== */
+
+      const PROGRESS_KEY = "offline-human-check-progress";
+      function saveTutorialState() {
+        try {
+          localStorage.setItem(TUTORIAL_KEY, "1");
+        } catch (error) {
+          console.warn("saveTutorialState", error);
+        }
+      }
+
+      function loadTutorialState() {
+        try {
+          localStorage.removeItem(TUTORIAL_KEY);
+          app.tutorialDone = true;
+        } catch (error) {
+          console.warn("loadTutorialState", error);
+          app.tutorialDone = true;
+        }
+      }
+
+      function saveProgress() {
+        if (app.phase !== "playing") return;
+        try {
+          const info = getLevelInfo(app.currentIndex) || { levelIndex: 0, challengeNo: 0 };
+          const data = {
+            levelIndex: info.levelIndex,
+            challengeIndex: info.challengeNo - 1,
+            selectedLevel: app.selectedLevel,
+            errors: app.errors,
+            elapsed: app.elapsed,
+            timestamp: Date.now()
+          };
+          localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
+        } catch (error) {
+          console.warn("saveProgress", error);
+        }
+      }
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(PROGRESS_KEY);
+          if (!raw) return null;
+          const data = JSON.parse(raw);
+          if (typeof data.levelIndex === "number" && typeof data.challengeIndex === "number") {
+            // 超过24小时的存档视为过期
+            if (Date.now() - data.timestamp > 86400000) {
+              localStorage.removeItem(PROGRESS_KEY);
+              return null;
+            }
+            app.savedProgress = data;
+            return data;
+          }
+        } catch (error) {
+          console.warn("loadProgress", error);
+        }
+        return null;
+      }
+
+      function clearProgress() {
+        try {
+          localStorage.removeItem(PROGRESS_KEY);
+          app.savedProgress = null;
+        } catch (error) {
+          console.warn("clearProgress", error);
+        }
+      }
+
+      /* ========== 成就系统 ========== */
+
+      const ACHIEVEMENTS_KEY = "offline-human-check-achievements";
+      const ACHIEVEMENT_DEFS = [
+        { id: "first_clear", icon: "🏆", name: "首次通关", desc: "完成全部 5 道验证" },
+        { id: "speed_demon", icon: "⚡", name: "速通达人", desc: "3 分钟内通关" },
+        { id: "flawless", icon: "🎯", name: "零失误通关", desc: "一次错误都没有" },
+        { id: "iron_will", icon: "💪", name: "不屈不挠", desc: "累计通关 5 次" },
+        { id: "streak10", icon: "🔥", name: "连过十题", desc: "连续 10 道题一次通过" }
+      ];
+
+      function loadAchievements() {
+        try {
+          const raw = localStorage.getItem(ACHIEVEMENTS_KEY);
+          if (raw) {
+            app.achievements = JSON.parse(raw);
+          }
+          const rawCount = localStorage.getItem("offline-human-check-finish-count");
+          if (rawCount) {
+            app.finishCount = parseInt(rawCount, 10) || 0;
+          }
+        } catch (error) {
+          console.warn("loadAchievements", error);
+        }
+      }
+
+      function saveAchievements() {
+        try {
+          localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(app.achievements));
+          localStorage.setItem("offline-human-check-finish-count", String(app.finishCount));
+        } catch (error) {
+          console.warn("saveAchievements", error);
+        }
+      }
+
+      function checkAchievements(timeMs, errors) {
+        const newAchievements = [];
+        const totalSeconds = Math.round(timeMs / 1000);
+
+        ACHIEVEMENT_DEFS.forEach(def => {
+          if (app.achievements[def.id]) return;
+          let unlocked = false;
+          switch (def.id) {
+            case "first_clear":
+              unlocked = true;
+              break;
+            case "speed_demon":
+              unlocked = totalSeconds < 180;
+              break;
+            case "flawless":
+              unlocked = errors === 0;
+              break;
+            case "iron_will":
+              unlocked = app.finishCount >= 5;
+              break;
+            case "streak10":
+              unlocked = app.consecutiveCorrect >= 10;
+              break;
+          }
+          if (unlocked) {
+            app.achievements[def.id] = Date.now();
+            newAchievements.push(def);
+          }
+        });
+
+        app.finishCount += 1;
+        saveAchievements();
+
+        if (newAchievements.length > 0) {
+          app.message = "🏆 解锁新成就：" + newAchievements.map(a => a.icon + a.name).join("  ");
+          app.messageKind = "success";
+        }
+      }
+
+      /* ========== 排行榜系统 ========== */
+
+      const LEADERBOARD_KEY = "offline-human-check-leaderboard";
+      const MAX_LEADERBOARD = 10;
+
+      function loadLeaderboard() {
+        try {
+          const raw = localStorage.getItem(LEADERBOARD_KEY);
+          if (!raw) return [];
+          const data = JSON.parse(raw);
+          return Array.isArray(data) ? data : [];
+        } catch (error) {
+          console.warn("loadLeaderboard", error);
+          return [];
+        }
+      }
+
+      function saveLeaderboard(records) {
+        try {
+          localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(records.slice(0, MAX_LEADERBOARD)));
+        } catch (error) {
+          console.warn("saveLeaderboard", error);
+        }
+      }
+
+      function getLeaderboardRank(timeMs, errors) {
+        const records = loadLeaderboard();
+        let rank = 0;
+        for (let i = 0; i < records.length; i++) {
+          if (errors < records[i].errors || (errors === records[i].errors && timeMs < records[i].timeMs)) {
+            rank = i;
+            break;
+          }
+          rank = i + 1;
+        }
+        return rank < MAX_LEADERBOARD ? rank : -1;
+      }
+
+      function addToLeaderboard(name, timeMs, errors) {
+        const records = loadLeaderboard();
+        const entry = {
+          name: String(name || "匿名玩家").slice(0, 12).trim() || "匿名玩家",
+          timeMs: Math.round(timeMs),
+          errors,
+          date: new Date().toLocaleDateString("zh-CN")
+        };
+        records.push(entry);
+        records.sort((a, b) => {
+          if (a.errors !== b.errors) return a.errors - b.errors;
+          return a.timeMs - b.timeMs;
+        });
+        const trimmed = records.slice(0, MAX_LEADERBOARD);
+        saveLeaderboard(trimmed);
+        return trimmed.findIndex(r => r === entry || (r.timeMs === entry.timeMs && r.errors === entry.errors && r.name === entry.name));
+      }
+
+      function drawLeaderboard(x, y, w, maxH) {
+        const records = loadLeaderboard();
+        if (records.length === 0) {
+          ctx.fillStyle = "rgba(183, 197, 221, 0.45)";
+          ctx.font = "italic 13px 'Microsoft YaHei'";
+          ctx.fillText("暂无记录，等你来挑战！", x, y + 26);
+          return 32;
+        }
+        ctx.fillStyle = "rgba(255, 215, 0, 0.3)";
+        ctx.font = "700 13px 'Microsoft YaHei'";
+        ctx.fillText("🏆 排行榜 TOP " + Math.min(records.length, MAX_LEADERBOARD), x, y + 22);
+
+        const rowH = 24;
+        const showCount = Math.min(records.length, Math.floor((maxH - 30) / rowH));
+        for (let i = 0; i < showCount; i++) {
+          const r = records[i];
+          const ry = y + 46 + i * rowH;
+          const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+          ctx.fillStyle = i === 0 ? "#ffd700" : i === 1 ? "#c0c0c0" : i === 2 ? "#cd7f32" : "rgba(217,231,255,0.72)";
+          ctx.font = "600 12px 'Microsoft YaHei'";
+          const nameText = medal + " " + r.name;
+          const nameW = Math.min(ctx.measureText(nameText).width, 120);
+          ctx.fillText(nameText, x, ry);
+
+          ctx.fillStyle = "rgba(217,231,255,0.55)";
+          ctx.font = "500 11px 'Microsoft YaHei'";
+          ctx.fillText(formatTime(r.timeMs) + " / " + r.errors + "错", x + 134, ry);
+
+          ctx.fillStyle = "rgba(183,197,221,0.35)";
+          ctx.font = "400 10px 'Microsoft YaHei'";
+          ctx.fillText(r.date || "", x + w - 60, ry);
+        }
+        return 46 + showCount * rowH;
+      }
+
+      /* ========== 过渡动画 ========== */
+
+      function startTransition() {
+        app.transition = { phase: "out", progress: 0, duration: 180 };
+      }
+
+      function updateTransition() {
+        if (!app.transition) return;
+        const trans = app.transition;
+        trans.progress += 1 / (trans.duration / 16.67);
+        if (trans.progress >= 1) {
+          if (trans.phase === "out") {
+            trans.phase = "in";
+            trans.progress = 0;
+            trans.duration = 220;
+          } else {
+            app.transition = null;
+          }
+        }
+      }
+
+      /* ========== 暂停系统 ========== */
+
+      function togglePause() {
+        if (app.phase !== "playing" || app.modal || app.transition) return;
+        if (!app.paused) {
+          app.paused = true;
+          app.pauseStartAt = performance.now();
+          pauseOverlay.classList.add("is-visible");
+        } else {
+          app.paused = false;
+          app.pauseOffset += performance.now() - app.pauseStartAt;
+          pauseOverlay.classList.remove("is-visible");
+        }
+      }
+
+      function resumeGame() {
+        if (!app.paused) return;
+        app.paused = false;
+        app.pauseOffset += performance.now() - app.pauseStartAt;
+        pauseOverlay.classList.remove("is-visible");
+      }
+
+      /* ========== 键盘处理 ========== */
+
+      function handleKeydown(event) {
+        try {
+          unlockAudio();
+
+          if (event.key === "Escape") {
+            event.preventDefault();
+          if (app.timeoutScareVisible) {
+            hideTimeoutScare(true);
+            return;
+          }
+            if (app.modal) {
+              closeModal();
+            } else if (app.paused) {
+              resumeGame();
+            } else {
+              togglePause();
+            }
+            return;
+          }
+
+          /* 暂停状态下也可用的快捷键 */
+          if (app.paused && app.phase === "playing") {
+            if (event.key === "ArrowLeft" || event.key === "p") {
+              event.preventDefault();
+              goToPrevLevel();
+            } else if (event.key === "r" || event.key === "R") {
+              event.preventDefault();
+              restartCurrentLevel();
+            } else if (event.key === "q") {
+              event.preventDefault();
+              resumeGame();
+              returnToBoot();
+            }
+            return;
+          }
+
+          if (app.paused || app.modal || app.transition) return;
+          if (app.timeoutScareVisible) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              hideTimeoutScare(true);
+            }
+            return;
+          }
+
+          if (app.phase === "tutorial") {
+            if (event.key === "ArrowLeft") {
+              app.tutorialStep = clamp(app.tutorialStep - 1, 0, TUTORIAL_STEPS.length - 1);
+              app.message = "已切换到教程第 " + (app.tutorialStep + 1) + " 步。";
+              app.messageKind = "info";
+              return;
+            }
+            if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") {
+              if (app.tutorialStep >= TUTORIAL_STEPS.length - 1) {
+                completeTutorial();
+              } else {
+                app.tutorialStep += 1;
+                app.message = "继续阅读新手教程。";
+                app.messageKind = "info";
+              }
+              return;
+            }
+          }
+
+          if (app.phase === "boot") {
+            const num = parseInt(event.key);
+            if (num >= 1 && num <= LEVEL_COUNT) {
+              if (!app.tutorialDone) {
+                enterTutorial("请先完成新手教程，再选择后续关卡。");
+                return;
+              }
+              app.selectedLevel = clamp(num - 1, 0, LEVEL_COUNT - 1);
+              app.message = "已选择从第 " + num + " 关开始。";
+              app.messageKind = "info";
+              return;
+            }
+            if (event.key === "Enter") {
+              startGame();
+              return;
+            }
+          }
+
+          if (app.phase !== "playing" || !app.currentChallenge) return;
+
+          const challenge = app.currentChallenge;
+
+          if (event.key === "Enter") {
+            event.preventDefault();
+            if (challenge.type === "captcha-input") {
+              submitCaptcha();
+            } else if (challenge.type === "image-select") {
+              const ok = compareSelection(challenge.selected, challenge.correct);
+              if (ok) {
+                completeChallenge();
+              } else {
+                registerFailure("你点错了图块，系统要求重新检查。", "error");
+              }
+            }
+            return;
+          }
+
+          if (event.key === "r" || event.key === "R") {
+            if (challenge.type === "captcha-input") {
+              refreshCaptcha();
+            } else if (challenge.type === "image-select") {
+              challenge.selected = [];
+              app.message = "图块已重置，请重新确认。";
+              app.messageKind = "info";
+            }
+            return;
+          }
+
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            const dir = event.key === "ArrowRight" ? 1 : -1;
+            const next = clamp(app.selectedLevel + dir, 0, LEVEL_COUNT - 1);
+            if (next !== app.selectedLevel) {
+              app.selectedLevel = next;
+              app.message = "已选择从第 " + (next + 1) + " 关开始。";
+              app.messageKind = "info";
+            }
+          }
+        } catch (error) {
+          handleFatal(error);
+        }
+      }
+
+      const app = {
+        phase: "loading",
+        dpr: 1,
+        width: 0,
+        height: 0,
+        stageRect: { x: 0, y: 0, w: 0, h: 0 },
+        panelRect: { x: 0, y: 0, w: 0, h: 0 },
+        hotspots: [],
+        assets: {},
+        selectedLevel: 0,
+        currentIndex: -1,
+        currentChallenge: null,
+        history: [],
+        drag: null,
+        message: "正在初始化本地校验引擎…",
+        messageKind: "info",
+        startAt: 0,
+        elapsed: 0,
+        errors: 0,
+        best: { bestTimeMs: 0, bestErrors: 0, updatedAt: "" },
+        tick: 0,
+        advanceTimer: 0,
+        hintPulse: 0,
+        errorDetail: "",
+        captchaImageRect: null,
+        captchaControlsRect: null,
+        modal: null,
+        /* --- 新增字段 --- */
+        particles: [],
+        paused: false,
+        pauseOffset: 0,
+        pauseStartAt: 0,
+        audioCtx: null,
+        audioUnlocked: false,
+        achievements: {},
+        consecutiveCorrect: 0,
+        transition: null,
+        savedProgress: null,
+        confettiActive: false,
+        confettiSpawned: 0,
+        finishCount: 0,
+        resultPhase: 0,
+        playerRank: -1,
+        nameEntryShown: false,
+        isMobile: false,
+        embedDeadlineAt: 0,
+        timeoutScareVisible: false,
+        timeoutScareCount: 0,
+        tutorialDone: false,
+        tutorialStep: 0
+      };
+
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d");
+      const statusChip = document.getElementById("statusChip");
+      const captchaControls = document.getElementById("captchaControls");
+      const captchaInput = document.getElementById("captchaInput");
+      const captchaRefresh = document.getElementById("captchaRefresh");
+      const captchaSubmit = document.getElementById("captchaSubmit");
+      const errorOverlay = document.getElementById("errorOverlay");
+      const pauseOverlay = document.getElementById("pauseOverlay");
+      const timeoutOverlay = document.getElementById("timeoutOverlay");
+      const timeoutText = document.getElementById("timeoutText");
+      const timeoutContinue = document.getElementById("timeoutContinue");
+      const pauseResume = document.getElementById("pauseResume");
+      const pauseRestart = document.getElementById("pauseRestart");
+      const pausePrev = document.getElementById("pausePrev");
+      const pauseQuit = document.getElementById("pauseQuit");
+      const keyboardHint = document.getElementById("keyboardHint");
+      const nameEntry = document.getElementById("nameEntry");
+      const nameInput = document.getElementById("nameInput");
+      const nameSubmit = document.getElementById("nameSubmit");
+      const nameSkip = document.getElementById("nameSkip");
+
+      function boot() {
+        try {
+          if (!canvas || !ctx) {
+            throw new Error("Canvas unavailable");
+          }
+          loadBestRecord();
+          loadProgress();
+          loadTutorialState();
+          loadAchievements();
+          initAudio();
+          bindEvents();
+          resize();
+          window.setTimeout(safeRun(resize), 0);
+          window.setTimeout(safeRun(resize), 120);
+          preloadAssets().then(() => {
+            if (EMBED_MODE) {
+              startEmbeddedChallenge(EMBED_LEVEL_RAW);
+              return;
+            }
+            app.phase = app.tutorialDone ? "boot" : "tutorial";
+            if (!app.tutorialDone) {
+              app.message = "请先完成新手教程。";
+              app.messageKind = "warn";
+            } else if (app.savedProgress) {
+              const sp = app.savedProgress;
+              app.message = "检测到存档：第 " + (sp.levelIndex + 1) + " 关 第 " + (sp.challengeIndex + 1) + " 题，共 " + sp.errors + " 次失误。随时可以继续。";
+            } else {
+              app.message = "全部资源已离线就绪。";
+            }
+          }).catch((error) => {
+            handleFatal(error);
+          });
+          requestAnimationFrame(loop);
+        } catch (error) {
+          handleFatal(error);
+        }
+      }
+
+      function bindEvents() {
+        window.addEventListener("resize", safeRun(resize));
+        window.addEventListener("orientationchange", safeRun(resize));
+        window.addEventListener("keydown", safeRun(handleKeydown));
+        canvas.addEventListener("pointerdown", safeRun(onPointerDown));
+        canvas.addEventListener("pointermove", safeRun(onPointerMove));
+        canvas.addEventListener("pointerup", safeRun(onPointerUp));
+        canvas.addEventListener("pointercancel", safeRun(cancelDrag));
+        captchaInput.addEventListener("input", safeRun(() => {
+          if (app.currentChallenge && app.currentChallenge.type === "captcha-input") {
+            app.currentChallenge.userInput = captchaInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+            captchaInput.value = app.currentChallenge.userInput;
+          }
+        }));
+        captchaInput.addEventListener("keydown", safeRun((event) => {
+          if (event.key === "Enter") {
+            submitCaptcha();
+          }
+        }));
+        captchaRefresh.addEventListener("click", safeRun(refreshCaptcha));
+        captchaSubmit.addEventListener("click", safeRun(submitCaptcha));
+        pauseResume.addEventListener("click", safeRun(resumeGame));
+        timeoutContinue.addEventListener("click", safeRun(() => hideTimeoutScare(true)));
+        pauseRestart.addEventListener("click", safeRun(restartCurrentLevel));
+        pausePrev.addEventListener("click", safeRun(goToPrevLevel));
+        pauseQuit.addEventListener("click", safeRun(() => {
+          resumeGame();
+          returnToBoot();
+        }));
+        nameSubmit.addEventListener("click", safeRun(submitNameEntry));
+        nameSkip.addEventListener("click", safeRun(skipNameEntry));
+        nameInput.addEventListener("keydown", safeRun((event) => {
+          if (event.key === "Enter") submitNameEntry();
+          if (event.key === "Escape") skipNameEntry();
+        }));
+        // 在任何地方点击/按键都解锁音频
+        document.addEventListener("click", safeRun(unlockAudio), { once: false });
+        document.addEventListener("keydown", safeRun(unlockAudio), { once: false });
+      }
+
+      function safeRun(fn) {
+        return (...args) => {
+          try {
+            fn(...args);
+          } catch (error) {
+            handleFatal(error);
+          }
+        };
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        app.dpr = dpr;
+        app.width = window.innerWidth;
+        app.height = window.innerHeight;
+        canvas.width = Math.round(app.width * dpr);
+        canvas.height = Math.round(app.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const isMobile = app.width < 420;
+        const maxWidth = Math.min(app.width - (isMobile ? 16 : 24), 420);
+        const ratioHeight = Math.min(app.height - (isMobile ? 70 : 24), isMobile ? 760 : 880);
+        app.stageRect = {
+          x: (app.width - maxWidth) / 2,
+          y: Math.max(isMobile ? 4 : 12, (app.height - ratioHeight) / 2),
+          w: maxWidth,
+          h: ratioHeight
+        };
+        app.isMobile = isMobile;
+        updateCaptchaControls();
+      }
+
+      function preloadAssets() {
+        const tasks = Object.entries(IMAGE_FILES).map(([key, src]) => {
+          return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => {
+              app.assets[key] = image;
+              resolve();
+            };
+            image.onerror = () => reject(new Error("Image failed: " + src));
+            image.src = src;
+          });
+        });
+        return Promise.all(tasks);
+      }
+
+      function loadBestRecord() {
+        try {
+          const raw = localStorage.getItem(BEST_KEY);
+          if (!raw) {
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.bestTimeMs === "number") {
+            app.best = parsed;
+          }
+        } catch (error) {
+          console.warn("loadBestRecord", error);
+        }
+      }
+
+      function saveBestRecord(timeMs, errors) {
+        try {
+          const current = app.best.bestTimeMs;
+          if (!current || timeMs < current || (timeMs === current && errors < app.best.bestErrors)) {
+            app.best = {
+              bestTimeMs: timeMs,
+              bestErrors: errors,
+              updatedAt: new Date().toISOString()
+            };
+            localStorage.setItem(BEST_KEY, JSON.stringify(app.best));
+          }
+        } catch (error) {
+          console.warn("saveBestRecord", error);
+        }
+      }
+
+      function startGame() {
+        if (!app.tutorialDone) {
+          enterTutorial("请先完成新手教程，再开始正式关卡。");
+          return;
+        }
+        startGameFromLevel(app.selectedLevel || 0);
+      }
+
+      function enterTutorial(message) {
+        if (EMBED_MODE) return;
+        app.phase = "tutorial";
+        app.tutorialStep = clamp(app.tutorialStep || 0, 0, TUTORIAL_STEPS.length - 1);
+        app.message = message || "请先完成新手教程。";
+        app.messageKind = "warn";
+        updateCaptchaControls();
+      }
+
+      function completeTutorial() {
+        app.tutorialDone = true;
+        app.tutorialStep = TUTORIAL_STEPS.length - 1;
+        saveTutorialState();
+        app.phase = "boot";
+        app.message = "新手教程已完成，后续关卡现已解锁。";
+        app.messageKind = "success";
+        updateCaptchaControls();
+      }
+
+      function startEmbeddedChallenge(levelIndex) {
+        const safeLevel = clamp(Number.isFinite(levelIndex) ? levelIndex : 0, 0, LEVEL_COUNT - 1);
+        app.selectedLevel = safeLevel;
+        app.phase = "playing";
+        app.currentIndex = getLevelStartIndex(safeLevel);
+        app.currentChallenge = null;
+        app.history = [];
+        app.errors = 0;
+        app.startAt = performance.now();
+        app.pauseOffset = 0;
+        app.paused = false;
+        app.particles = [];
+        app.consecutiveCorrect = 0;
+        app.transition = null;
+        app.confettiActive = false;
+        app.resultPhase = 0;
+        app.playerRank = -1;
+        app.nameEntryShown = false;
+        nameEntry.classList.remove("is-visible");
+        pauseOverlay.classList.remove("is-visible");
+        keyboardHint.style.display = "none";
+        pausePrev.style.display = "none";
+        pauseQuit.style.display = "none";
+        clearPendingAdvance();
+        clearProgress();
+        app.modal = null;
+        app.timeoutScareCount = 0;
+        hideTimeoutScare(false);
+        app.message = "验证开始，请完成当前题目。";
+        app.messageKind = "warn";
+        setupCurrentChallenge();
+      }
+
+      function getEmbedCountdownRemainingMs(now = performance.now()) {
+        if (!EMBED_SINGLE || !app.embedDeadlineAt) return 0;
+        return Math.max(0, app.embedDeadlineAt - now);
+      }
+
+      function resetEmbedCountdown() {
+        if (!EMBED_SINGLE) return;
+        app.embedDeadlineAt = performance.now() + EMBED_TIME_LIMIT_MS;
+      }
+
+      function showTimeoutScare(reason) {
+        if (!EMBED_SINGLE || app.timeoutScareVisible) return;
+        app.timeoutScareCount += 1;
+        app.timeoutScareVisible = true;
+        if (timeoutOverlay) timeoutOverlay.classList.add("is-visible");
+        if (timeoutText) {
+          timeoutText.textContent = app.timeoutScareCount >= 2
+            ? "已经弹了两次，强制回到游戏"
+            : (reason === "failures" ? "你已经连续点错两次了" : "超时了，休想蒙混过关");
+        }
+        app.message = app.timeoutScareCount >= 2
+          ? "已触发两次弹图，正在强制返回比赛。"
+          : (reason === "failures" ? "连续点错两次，先看看这张图再继续。" : "超时，先看看这张图再继续。");
+        app.messageKind = "error";
+        if (app.timeoutScareCount >= 2) {
+          window.setTimeout(() => {
+            try {
+              window.parent.postMessage({
+                source: "offline-human-check",
+                type: "captcha-force-return",
+                reason
+              }, "*");
+            } catch (error) {
+              console.warn("postMessage force return failed", error);
+            }
+          }, 700);
+        }
+      }
+
+      function hideTimeoutScare(restartCountdown) {
+        app.timeoutScareVisible = false;
+        if (timeoutOverlay) timeoutOverlay.classList.remove("is-visible");
+        if (restartCountdown && app.phase === "playing" && app.currentChallenge) {
+          resetEmbedCountdown();
+          app.message = app.currentChallenge.prompt;
+          app.messageKind = "warn";
+        }
+      }
+
+      function startGameFromLevel(levelIndex) {
+        if (!app.tutorialDone) {
+          enterTutorial("请先完成新手教程，再进入后面的关卡。");
+          return;
+        }
+        const safeLevel = clamp(Math.floor(levelIndex || 0), 0, LEVEL_COUNT - 1);
+        app.selectedLevel = safeLevel;
+        app.phase = "playing";
+        app.currentIndex = getLevelStartIndex(safeLevel);
+        app.currentChallenge = null;
+        app.history = [];
+        app.errors = 0;
+        app.startAt = performance.now();
+        app.pauseOffset = 0;
+        app.paused = false;
+        app.particles = [];
+        app.consecutiveCorrect = 0;
+        app.transition = null;
+        app.confettiActive = false;
+        app.resultPhase = 0;
+        app.playerRank = -1;
+        app.nameEntryShown = false;
+        nameEntry.classList.remove("is-visible");
+        pauseOverlay.classList.remove("is-visible");
+        clearPendingAdvance();
+        clearProgress();
+        app.message = "闯关模式已启动。";
+        app.messageKind = "info";
+        showLevelIntro(app.currentIndex);
+      }
+
+      function resumeFromSave() {
+        if (!app.tutorialDone) {
+          enterTutorial("请先完成新手教程，再继续存档。");
+          return;
+        }
+        const sp = app.savedProgress;
+        if (!sp) return;
+        const levelIndex = sp.levelIndex || 0;
+        const challengeIndex = sp.challengeIndex || 0;
+        app.selectedLevel = sp.selectedLevel || levelIndex;
+        app.phase = "playing";
+        app.currentIndex = getLevelStartIndex(levelIndex) + challengeIndex;
+        app.currentChallenge = null;
+        app.history = [];
+        app.errors = sp.errors || 0;
+        app.elapsed = sp.elapsed || 0;
+        app.pauseOffset = 0;
+        app.startAt = performance.now() - (sp.elapsed || 0);
+        app.consecutiveCorrect = 0;
+        clearPendingAdvance();
+        app.message = "已从存档恢复，继续闯关。";
+        app.messageKind = "info";
+        setupCurrentChallenge();
+      }
+
+      function returnToBoot() {
+        clearPendingAdvance();
+        clearProgress();
+        app.phase = app.tutorialDone ? "boot" : "tutorial";
+        app.currentIndex = -1;
+        app.currentChallenge = null;
+        app.history = [];
+        app.drag = null;
+        app.modal = null;
+        app.particles = [];
+        app.paused = false;
+        app.pauseOffset = 0;
+        app.transition = null;
+        app.confettiActive = false;
+        app.consecutiveCorrect = 0;
+        if (app.tutorialDone) {
+          app.message = "请选择起始关卡，然后开始验证。";
+          app.messageKind = "info";
+        } else {
+          app.message = "请先完成新手教程。";
+          app.messageKind = "warn";
+        }
+        updateCaptchaControls();
+      }
+
+      function goToPrevLevel() {
+        if (app.phase !== "playing") return;
+        const info = getLevelInfo(app.currentIndex);
+        if (!info || info.levelIndex <= 0) {
+          app.message = "已经是第一关了，无法再往前。";
+          app.messageKind = "warn";
+          return;
+        }
+        const prevLevel = info.levelIndex - 1;
+        const prevStartIndex = getLevelStartIndex(prevLevel);
+        app.currentIndex = prevStartIndex;
+        app.currentChallenge = null;
+        clearPendingAdvance();
+        app.paused = false;
+        app.pauseOffset = 0;
+        app.particles = [];
+        app.transition = null;
+        app.consecutiveCorrect = 0;
+        pauseOverlay.classList.remove("is-visible");
+        app.message = "已返回第 " + (prevLevel + 1) + " 关。";
+        app.messageKind = "info";
+        showLevelIntro(prevStartIndex);
+      }
+
+      function restartCurrentLevel() {
+        if (app.phase !== "playing") return;
+        const info = getLevelInfo(app.currentIndex) || { levelIndex: 0 };
+        const startIndex = getLevelStartIndex(info.levelIndex);
+        app.currentIndex = startIndex;
+        app.currentChallenge = null;
+        clearPendingAdvance();
+        app.paused = false;
+        app.pauseOffset = 0;
+        app.particles = [];
+        app.transition = null;
+        app.consecutiveCorrect = 0;
+        pauseOverlay.classList.remove("is-visible");
+        nameEntry.classList.remove("is-visible");
+        app.message = "重新开始第 " + (info.levelIndex + 1) + " 关。";
+        app.messageKind = "info";
+        showLevelIntro(startIndex);
+      }
+
+      function showQuitConfirm() {
+        if (app.phase !== "playing") return;
+        app.modal = {
+          title: "退出确认",
+          subtitle: "当前进度将丢失",
+          body: "你确定要退出当前游戏吗？已通过的题目不会保留。你可以选择返回选关或回到上一关。",
+          button: "返回选关",
+          button2: "继续游戏",
+          action: "quit-boot",
+          action2: "close-modal"
+        };
+        app.message = "请选择操作…";
+        app.messageKind = "warn";
+      }
+
+      function setupCurrentChallenge() {
+        const blueprint = CHALLENGES[app.currentIndex];
+        if (!blueprint) {
+          finishGame();
+          return;
+        }
+        const challenge = JSON.parse(JSON.stringify(blueprint));
+        challenge.completed = false;
+        challenge.selected = [];
+        challenge.flash = 0;
+        challenge.shake = 0;
+        challenge.progress = 0;
+        challenge.userInput = "";
+        challenge.code = "";
+        challenge.checkboxMarked = false;
+        challenge.failures = 0;
+        challenge.orderProgress = 0;
+        challenge.draggingPieceId = null;
+        if (challenge.type === "jigsaw-slider") {
+          challenge.target = 0.56;
+          challenge.blockRatio = 0.24;
+        }
+        if (challenge.type === "unlock-slider") {
+          challenge.progress = 0;
+        }
+        if (challenge.type === "captcha-input") {
+          challenge.code = randomCode();
+        }
+        if (challenge.type === "shadow-drag") {
+          challenge.pieces = challenge.pieces.map((piece, index) => ({
+            ...piece,
+            id: piece.id || (piece.shape + "-" + index),
+            slotIndex: -1,
+            dragX: 0,
+            dragY: 0
+          }));
+        }
+        challenge.startTime = performance.now();
+        app.currentChallenge = challenge;
+        app.drag = null;
+        app.captchaImageRect = null;
+        app.captchaControlsRect = null;
+        app.modal = null;
+        app.message = challenge.prompt;
+        app.messageKind = "info";
+        captchaInput.value = "";
+        hideTimeoutScare(false);
+        resetEmbedCountdown();
+        updateCaptchaControls();
+      }
+
+      function completeChallenge() {
+        const challenge = app.currentChallenge;
+        if (!challenge || challenge.completed) {
+          return;
+        }
+        challenge.completed = true;
+        app.consecutiveCorrect += 1;
+        app.history.unshift({
+          title: challenge.title,
+          prompt: challenge.prompt,
+          type: challenge.type
+        });
+        app.history = app.history.slice(0, 3);
+        app.message = "验证通过，弹窗已关闭。";
+        app.messageKind = "success";
+        playSound("success");
+        if (app.panelRect) {
+          spawnParticles(
+            app.panelRect.x + app.panelRect.w / 2,
+            app.panelRect.y + app.panelRect.h / 2,
+            16,
+            [90, 200],
+            "star"
+          );
+        }
+        saveProgress();
+        clearPendingAdvance();
+        hideTimeoutScare(false);
+        if (EMBED_SINGLE) {
+          app.message = "验证通过，正在返回比赛…";
+          app.messageKind = "success";
+          updateCaptchaControls();
+          window.setTimeout(() => {
+            try {
+              window.parent.postMessage({
+                source: "offline-human-check",
+                type: "captcha-success",
+                level: getLevelInfo(app.currentIndex)?.levelIndex ?? app.selectedLevel
+              }, "*");
+            } catch (error) {
+              console.warn("postMessage success failed", error);
+            }
+          }, 420);
+          return;
+        }
+        const isLastInLevel = (app.currentIndex + 1) % (CHALLENGES_PER_LEVEL[Math.floor(app.currentIndex / (CHALLENGES_PER_LEVEL.length > 0 ? 1 : 1))] || 1) === 0;
+        // Actually check if next index crosses level boundary
+        const nextInfo = getLevelInfo(app.currentIndex + 1);
+        const curInfo = getLevelInfo(app.currentIndex);
+        const isLevelEnd = nextInfo && curInfo && nextInfo.levelIndex !== curInfo.levelIndex;
+        app.advanceTimer = window.setTimeout(() => {
+          if (app.phase === "playing" && app.currentChallenge === challenge) {
+            if (isLevelEnd) {
+              // 关卡结束：延长过渡，播放完成音效
+              app.message = "🎉 第 " + (curInfo.levelIndex + 1) + " 关通过！";
+              app.messageKind = "success";
+              playSound("unlock");
+              spawnParticles(app.width / 2, app.height / 2, 30, [40, 160], "star");
+            }
+            startTransition();
+            window.setTimeout(() => {
+              if (app.phase === "playing" && app.currentChallenge === challenge) {
+                advanceChallenge();
+              }
+            }, 220);
+          }
+        }, 400);
+        updateCaptchaControls();
+      }
+
+      function advanceChallenge() {
+        const nextIndex = app.currentIndex + 1;
+        if (nextIndex >= CHALLENGES.length) {
+          finishGame();
+          return;
+        }
+        app.currentIndex = nextIndex;
+        const nextInfo = getLevelInfo(nextIndex);
+        const prevInfo = getLevelInfo(app.currentIndex - 1);
+        if (nextInfo && prevInfo && nextInfo.levelIndex !== prevInfo.levelIndex) {
+          app.currentChallenge = null;
+          showLevelIntro(nextIndex);
+          return;
+        }
+        setupCurrentChallenge();
+      }
+
+      function finishGame() {
+        clearPendingAdvance();
+        app.modal = null;
+        app.phase = "result";
+        app.resultPhase = 1;
+        app.elapsed = performance.now() - app.startAt - app.pauseOffset;
+        saveBestRecord(app.elapsed, app.errors);
+        playSound("complete");
+        checkAchievements(app.elapsed, app.errors);
+        clearProgress();
+        if (app.errors <= 5) {
+          spawnConfetti();
+        }
+        app.message = app.errors <= 2 ? "检测结论：像个人类。" : "检测结论：你有点像脚本，但还是放行了。";
+        app.messageKind = app.errors <= 2 ? "success" : "warn";
+        updateCaptchaControls();
+      }
+
+      function submitNameEntry() {
+        const name = (nameInput.value || "").trim();
+        if (!name) { skipNameEntry(); return; }
+        const rank = addToLeaderboard(name, app.elapsed, app.errors);
+        app.playerRank = rank >= 0 ? rank : -1;
+        app.nameEntryShown = false;
+        app.resultPhase = 2;
+        nameEntry.classList.remove("is-visible");
+        nameInput.value = "";
+        app.message = rank >= 0 ? ("🎉 上榜成功！排名第 " + (rank + 1)) : "成绩已记录，但未进入 TOP " + MAX_LEADERBOARD;
+        app.messageKind = rank >= 0 ? "success" : "warn";
+      }
+
+      function skipNameEntry() {
+        app.nameEntryShown = false;
+        app.resultPhase = 2;
+        nameEntry.classList.remove("is-visible");
+        nameInput.value = "";
+      }
+
+      function showNameEntry() {
+        if (app.nameEntryShown) return;
+        const rank = getLeaderboardRank(app.elapsed, app.errors);
+        if (rank < 0) { app.resultPhase = 2; return; }
+        app.nameEntryShown = true;
+        app.playerRank = rank;
+        nameInput.value = "";
+        nameEntry.classList.add("is-visible");
+        nameEntry.style.left = Math.max(20, (app.width - 320) / 2) + "px";
+        nameEntry.style.top = (app.height / 2 + 60) + "px";
+        window.setTimeout(() => { try { nameInput.focus(); } catch(e) {} }, 100);
+      }
+
+      function clearPendingAdvance() {
+        if (app.advanceTimer) {
+          window.clearTimeout(app.advanceTimer);
+          app.advanceTimer = 0;
+        }
+      }
+
+      function getHint(challenge) {
+        const fails = challenge.failures || 0;
+        if (fails < 2) return null;
+
+        /* 轻微提示 (2-4次) */
+        if (fails <= 4) {
+          switch (challenge.type) {
+            case "checkbox":
+              return "💡 提示：点击下方的复选框区域即可完成确认。";
+            case "image-select":
+              return "💡 提示：仔细看图块中的「" + (challenge.keyword || "目标") + "」，选出 " + challenge.correct.length + " 个正确的。";
+            case "hotspot-click":
+              return "💡 提示：在图片上直接点击目标区域，不需要精确到像素。";
+            case "order-click":
+              return "💡 提示：按光点上的数字顺序依次点击，注意观察图片。";
+            case "shadow-drag":
+              return "💡 提示：将右侧贴片拖到左侧相同形状的轮廓上。";
+            case "jigsaw-slider":
+              return "💡 提示：拖动下方滑块，让拼图块对齐缺口即可。";
+            case "unlock-slider":
+              return "💡 提示：一口气把滑块拖到最右边。";
+            case "captcha-input":
+              return "💡 提示：仔细辨认图中的 4 个大写字符，看不清可以换一张。";
+          }
+        }
+
+        /* 中等提示 (5-7次) */
+        if (fails <= 7) {
+          switch (challenge.type) {
+            case "checkbox":
+              return "⚠️ 请直接点击「轻触复选框开始验证」这一行文字。";
+            case "image-select": {
+              const kw = challenge.keyword || "目标";
+              const correctPositions = challenge.correct.map(c => {
+                const row = Math.floor(c / challenge.grid) + 1;
+                const col = (c % challenge.grid) + 1;
+                return "第" + row + "行第" + col + "个";
+              }).join("、");
+              return "⚠️ 需要选中这些图块：" + correctPositions + "（图中包含「" + kw + "」的图块）。";
+            }
+            case "hotspot-click":
+              return "⚠️ 注意看：图片中央的十字准线交汇处就是目标区域的大致位置。";
+            case "order-click": {
+              const labels = challenge.points.map((p, i) => "第" + (i + 1) + "步→" + p.label).join("，");
+              return "⚠️ 正确顺序是：" + labels + "。";
+            }
+            case "shadow-drag": {
+              const shapes = challenge.pieces.map(p => {
+                const names = { pear: "梨形", duck: "小鸭", rocket: "火箭", cloud: "云朵" };
+                return names[p.shape] || p.shape;
+              }).join("、");
+              return "⚠️ 贴片形状分别为：" + shapes + "，把它们拖到左侧对应的虚线轮廓上。";
+            }
+            case "jigsaw-slider":
+              return "⚠️ 拼图缺口在滑动条大约中间偏右的位置（56% 处），慢慢调整。";
+            case "unlock-slider":
+              return "⚠️ 从滑块最左边开始，手指/鼠标按住不放，一口气滑到最右端再松开。";
+            case "captcha-input": {
+              const code = challenge.code || "";
+              return "⚠️ 验证码第1位是「" + code.charAt(0) + "」，后面三位请自行辨认。";
+            }
+          }
+        }
+
+        /* 强烈提示 (8-10次) */
+        if (fails <= SKIP_THRESHOLD) {
+          switch (challenge.type) {
+            case "checkbox":
+              return "🔴 最后提醒：直接点击复选框方框区域！";
+            case "image-select": {
+              const kw = challenge.keyword || "目标";
+              return "🔴 答案就是：" + challenge.correct.map(c => "第" + (Math.floor(c / challenge.grid) + 1) + "行第" + (c % challenge.grid + 1) + "个").join("、") + "，直接点这几个图块然后确认。";
+            }
+            case "hotspot-click": {
+              const t = challenge.target;
+              return "🔴 目标区域在图片中间偏" + (t.x > challenge.crop.sw / 2 ? "右" : "左") + (t.y > challenge.crop.sh / 2 ? "下" : "上") + "的位置，大约在那附近点击。";
+            }
+            case "order-click": {
+              const labels = challenge.points.map((p, i) => (i + 1) + "=" + p.label).join("  ");
+              return "🔴 严格按此顺序点击光点：" + labels + "，点错一个就会重置。";
+            }
+            case "shadow-drag":
+              return "🔴 每个贴片有且只有一个正确的轮廓位置，形状必须完全匹配才能归位。试试不同的轮廓。";
+            case "jigsaw-slider":
+              return "🔴 目标位置在滑块 56% 处。把滑块拖到大约 5/9 的位置附近再松手。";
+            case "unlock-slider":
+              return "🔴 这是最后一次提示：手指按住滑块不松开，直接拖到最右边尽头再松手。";
+            case "captcha-input": {
+              const code = challenge.code || "";
+              return "🔴 验证码完整答案：第1位「" + code.charAt(0) + "」、第2位「" + code.charAt(1) + "」、第3位「" + code.charAt(2) + "」、第4位「" + code.charAt(3) + "」。";
+            }
+          }
+        }
+
+        return null;
+      }
+
+      function registerFailure(message, kind = "error") {
+        const challenge = app.currentChallenge;
+        if (!challenge) {
+          return false;
+        }
+        if (app.timeoutScareVisible) return false;
+        challenge.shake = 1;
+        challenge.failures = (challenge.failures || 0) + 1;
+        app.errors += 1;
+        app.consecutiveCorrect = 0;
+        playSound("error");
+        if (app.panelRect) {
+          spawnParticles(
+            app.panelRect.x + app.panelRect.w / 2,
+            app.panelRect.y + app.panelRect.h / 2,
+            8,
+            [0, 20],
+            "circle"
+          );
+        }
+        if (!EMBED_SINGLE && challenge.failures > SKIP_THRESHOLD) {
+          showSkipModal(challenge);
+          return true;
+        }
+        if (EMBED_SINGLE && challenge.failures >= 2) {
+          showTimeoutScare("failures");
+          return true;
+        }
+        const hint = getHint(challenge);
+        app.message = message + "（第 " + challenge.failures + " 次失误）";
+        if (hint) {
+          app.message = hint;
+          app.messageKind = "warn";
+        } else {
+          app.messageKind = kind;
+        }
+        return false;
+      }
+
+      function showSkipModal(challenge) {
+        clearPendingAdvance();
+        app.modal = {
+          title: "系统忍耐已耗尽",
+          subtitle: "自动跳过已触发",
+          body: TAUNT_LINES[Math.floor(Math.random() * TAUNT_LINES.length)],
+          button: "继续受审",
+          action: "skip-next",
+          sourceTitle: challenge.title
+        };
+        app.message = "当前验证已自动跳过。";
+        app.messageKind = "warn";
+        updateCaptchaControls();
+      }
+
+      function showLevelIntro(index) {
+        const info = getLevelInfo(index) || { levelIndex: 0, totalInLevel: CHALLENGES_PER_LEVEL[0] };
+        const level = LEVELS[info.levelIndex];
+        app.modal = {
+          title: level.name,
+          subtitle: "章节验证即将开始",
+          body: level.intro + " 本关共 " + info.totalInLevel + " 道验证，整个作品共 " + TOTAL_CHALLENGES + " 道过程。",
+          button: info.levelIndex === 0 ? "开始本关" : "进入下一关",
+          action: "load-current"
+        };
+        app.message = level.name + " 即将开始。";
+        app.messageKind = "info";
+        updateCaptchaControls();
+      }
+
+      function closeModal(actionOverride) {
+        if (!app.modal) {
+          return;
+        }
+        const modal = app.modal;
+        const action = actionOverride || modal.action;
+        if (modal._startTick) delete modal._startTick;
+        app.modal = null;
+        updateCaptchaControls();
+        if (action === "skip-next") {
+          app.history.unshift({
+            title: modal.sourceTitle + " 已跳过",
+            prompt: "系统判定本题不适合继续纠缠，已自动略过。",
+            type: "skip"
+          });
+          app.history = app.history.slice(0, 3);
+          advanceChallenge();
+          return;
+        }
+        if (action === "load-current") {
+          setupCurrentChallenge();
+          return;
+        }
+        if (action === "quit-boot") {
+          returnToBoot();
+          return;
+        }
+        if (action === "close-modal") {
+          // just close, do nothing else
+          return;
+        }
+      }
+
+      function refreshCaptcha() {
+        if (!app.currentChallenge || app.currentChallenge.type !== "captcha-input") {
+          return;
+        }
+        app.currentChallenge.code = randomCode();
+        app.currentChallenge.userInput = "";
+        captchaInput.value = "";
+        app.message = "验证码已刷新。";
+        app.messageKind = "info";
+      }
+
+      function submitCaptcha() {
+        const challenge = app.currentChallenge;
+        if (!challenge || challenge.type !== "captcha-input") {
+          return;
+        }
+        const value = (challenge.userInput || "").trim().toUpperCase();
+        if (value && value === challenge.code) {
+          completeChallenge();
+          return;
+        }
+        refreshCaptcha();
+        registerFailure("验证码不正确，请再试一次。", "error");
+      }
+
+      function randomCode() {
+        const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let output = "";
+        for (let index = 0; index < 4; index += 1) {
+          output += alphabet[Math.floor(Math.random() * alphabet.length)];
+        }
+        return output;
+      }
+
+      function onPointerDown(event) {
+        const point = getCanvasPoint(event);
+        const challenge = app.currentChallenge;
+        if (app.modal) {
+          triggerHotspot(point);
+          return;
+        }
+        if (app.phase === "boot") {
+          triggerHotspot(point);
+          return;
+        }
+        if (app.phase === "tutorial") {
+          triggerHotspot(point);
+          return;
+        }
+        if (app.phase === "result") {
+          triggerHotspot(point);
+          return;
+        }
+        if (app.phase !== "playing" || !challenge) {
+          return;
+        }
+        if (challenge.type === "shadow-drag") {
+          const pieceHit = [...app.hotspots].reverse().find((item) => item.id.startsWith("shadow-item-") && inside(point, item.rect));
+          if (pieceHit) {
+            app.drag = {
+              type: "shadow-drag",
+              pieceId: pieceHit.id.replace("shadow-item-", ""),
+              offsetX: point.x - pieceHit.rect.x,
+              offsetY: point.y - pieceHit.rect.y
+            };
+            return;
+          }
+        }
+        if (challenge.type === "jigsaw-slider" || challenge.type === "unlock-slider") {
+          const knob = app.hotspots.find((item) => item.id === "slider-knob");
+          const track = app.hotspots.find((item) => item.id === "slider-track");
+          if (knob && inside(point, knob.rect)) {
+            app.drag = {
+              type: challenge.type,
+              startX: point.x,
+              origin: challenge.progress || 0
+            };
+            return;
+          }
+          if (track && inside(point, track.rect)) {
+            app.drag = {
+              type: challenge.type,
+              startX: point.x,
+              origin: challenge.progress || 0
+            };
+            updateSliderFromPoint(point.x);
+            return;
+          }
+        }
+        triggerHotspot(point);
+      }
+
+      function onPointerMove(event) {
+        if (!app.drag || app.phase !== "playing") {
+          return;
+        }
+        const point = getCanvasPoint(event);
+        if (app.drag.type === "shadow-drag") {
+          const piece = getDraggedPiece(app.drag.pieceId);
+          if (piece) {
+            piece.dragX = point.x - app.drag.offsetX;
+            piece.dragY = point.y - app.drag.offsetY;
+          }
+          return;
+        }
+        updateSliderFromPoint(point.x);
+      }
+
+      function onPointerUp(event) {
+        const challenge = app.currentChallenge;
+        if (app.modal) {
+          return;
+        }
+        if (!app.drag || !challenge) {
+          return;
+        }
+        const dragType = app.drag.type;
+        const draggedPieceId = app.drag.pieceId;
+        app.drag = null;
+        if (dragType === "shadow-drag") {
+          const point = getCanvasPoint(event);
+          const piece = getDraggedPiece(draggedPieceId);
+          if (piece) {
+            const slot = findShadowSlotAt(point, challenge);
+            if (slot && !isShadowSlotOccupied(challenge, slot.index) && slot.shape === piece.shape) {
+              piece.slotIndex = slot.index;
+              piece.dragX = 0;
+              piece.dragY = 0;
+              app.message = "已归位 " + matchedShadowCount(challenge) + " / " + challenge.pieces.length;
+              app.messageKind = "success";
+              if (challenge.pieces.every((item) => item.slotIndex >= 0)) {
+                completeChallenge();
+              }
+            } else {
+              const droppedOnSlot = !!slot;
+              piece.dragX = 0;
+              piece.dragY = 0;
+              if (droppedOnSlot) {
+                registerFailure("拖到了错误轮廓，贴片已弹回。", "warn");
+              }
+            }
+          }
+        } else if (dragType === "jigsaw-slider") {
+          const diff = Math.abs(challenge.progress - challenge.target);
+          if (diff < 0.035) {
+            challenge.progress = challenge.target;
+            completeChallenge();
+          } else {
+            challenge.progress = 0;
+            registerFailure("拼图没有对齐，系统已复位。", "error");
+          }
+        } else if (dragType === "unlock-slider") {
+          if (challenge.progress > 0.96) {
+            challenge.progress = 1;
+            completeChallenge();
+          } else {
+            challenge.progress = 0;
+            registerFailure("解锁失败，请一口气滑到底。", "warn");
+          }
+        }
+        triggerHotspot(getCanvasPoint(event));
+      }
+
+      function cancelDrag() {
+        app.drag = null;
+      }
+
+      function updateSliderFromPoint(pointerX) {
+        const challenge = app.currentChallenge;
+        const track = app.hotspots.find((item) => item.id === "slider-track");
+        if (!challenge || !track) {
+          return;
+        }
+        const usable = track.rect.w - 34;
+        const next = (pointerX - track.rect.x - 17) / usable;
+        challenge.progress = clamp(next, 0, 1);
+      }
+
+      function triggerHotspot(point) {
+        const hit = [...app.hotspots].reverse().find((item) => inside(point, item.rect));
+        if (!hit) {
+          return;
+        }
+        playSound("click");
+        if (app.modal) {
+          if (hit.id === "modal-confirm") {
+            closeModal();
+          } else if (hit.id === "modal-confirm2") {
+            closeModal(app.modal.action2);
+          }
+          return;
+        }
+        if (hit.id.startsWith("pick-level-")) {
+          if (!app.tutorialDone) {
+            enterTutorial("请先完成新手教程，再选择后续关卡。");
+            return;
+          }
+          const next = Number(hit.id.replace("pick-level-", ""));
+          if (Number.isFinite(next)) {
+            app.selectedLevel = clamp(next, 0, LEVEL_COUNT - 1);
+            app.message = "已选择从第 " + (app.selectedLevel + 1) + " 关开始。";
+            app.messageKind = "info";
+          }
+          return;
+        }
+        if (hit.id === "start-game") {
+          startGame();
+          return;
+        }
+        if (hit.id === "tutorial-next") {
+          if (app.tutorialStep >= TUTORIAL_STEPS.length - 1) {
+            completeTutorial();
+          } else {
+            app.tutorialStep += 1;
+            app.message = "继续阅读新手教程。";
+            app.messageKind = "info";
+          }
+          return;
+        }
+        if (hit.id === "tutorial-prev") {
+          app.tutorialStep = clamp(app.tutorialStep - 1, 0, TUTORIAL_STEPS.length - 1);
+          app.message = "已切换到上一条教程。";
+          app.messageKind = "info";
+          return;
+        }
+        if (hit.id === "resume-game") {
+          resumeFromSave();
+          return;
+        }
+        if (hit.id === "return-boot") {
+          returnToBoot();
+          return;
+        }
+        if (hit.id === "restart-game") {
+          startGame();
+          return;
+        }
+        if (hit.id === "game-menu") {
+          togglePause();
+          return;
+        }
+        if (app.phase !== "playing" || !app.currentChallenge) {
+          return;
+        }
+        const challenge = app.currentChallenge;
+        if (challenge.type === "checkbox" && hit.id === "check-human") {
+          challenge.checkboxMarked = true;
+          completeChallenge();
+          return;
+        }
+        if (challenge.type === "image-select") {
+          if (hit.id.startsWith("tile-")) {
+            const index = Number(hit.id.replace("tile-", ""));
+            const found = challenge.selected.indexOf(index);
+            if (found >= 0) {
+              challenge.selected.splice(found, 1);
+            } else {
+              challenge.selected.push(index);
+            }
+            return;
+          }
+          if (hit.id === "refresh-grid") {
+            challenge.selected = [];
+            app.message = "图块已重置，请重新确认。";
+            app.messageKind = "info";
+            return;
+          }
+          if (hit.id === "confirm-grid") {
+            const ok = compareSelection(challenge.selected, challenge.correct);
+            if (ok) {
+              completeChallenge();
+            } else {
+              registerFailure("你点错了图块，系统要求重新检查。", "error");
+            }
+          }
+          return;
+        }
+        if (challenge.type === "hotspot-click" && hit.id === "hotspot-area") {
+          const localX = ((point.x - hit.rect.x) / hit.rect.w) * challenge.crop.sw;
+          const localY = ((point.y - hit.rect.y) / hit.rect.h) * challenge.crop.sh;
+          const target = challenge.target;
+          const hitTarget = localX >= target.x && localX <= target.x + target.w && localY >= target.y && localY <= target.y + target.h;
+          if (hitTarget) {
+            completeChallenge();
+          } else {
+            registerFailure("没有点中指定区域，系统要求你重新瞄准。", "warn");
+          }
+          return;
+        }
+        if (challenge.type === "order-click" && hit.id.startsWith("order-")) {
+          const index = Number(hit.id.replace("order-", ""));
+          if (index === challenge.orderProgress) {
+            challenge.orderProgress += 1;
+            app.message = "顺序正确 " + challenge.orderProgress + " / " + challenge.points.length;
+            app.messageKind = "success";
+            if (challenge.orderProgress >= challenge.points.length) {
+              completeChallenge();
+            }
+          } else {
+            challenge.orderProgress = 0;
+            registerFailure("点击顺序错误，系统已重置本题顺序。", "warn");
+          }
+        }
+      }
+
+      function compareSelection(left, right) {
+        const a = [...left].sort((first, second) => first - second);
+        const b = [...right].sort((first, second) => first - second);
+        if (a.length !== b.length) {
+          return false;
+        }
+        return a.every((item, index) => item === b[index]);
+      }
+
+      function inside(point, rect) {
+        return point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
+      }
+
+      function getCanvasPoint(event) {
+        const bounds = canvas.getBoundingClientRect();
+        return {
+          x: ((event.clientX - bounds.left) / bounds.width) * app.width,
+          y: ((event.clientY - bounds.top) / bounds.height) * app.height
+        };
+      }
+
+      function loop(timestamp) {
+        try {
+          if ((!canvas.width || !canvas.height) && window.innerWidth > 0 && window.innerHeight > 0) {
+            resize();
+          }
+          app.tick = timestamp;
+          if (app.phase === "playing" && app.startAt && !app.paused) {
+            app.elapsed = timestamp - app.startAt - app.pauseOffset;
+          }
+          if (EMBED_SINGLE && app.phase === "playing" && app.currentChallenge && !app.paused && !app.modal && !app.transition && !app.timeoutScareVisible) {
+            if (getEmbedCountdownRemainingMs(timestamp) <= 0) {
+              showTimeoutScare();
+            }
+          }
+          if (!app.paused) {
+            decayAnimations();
+          }
+          updateParticles();
+          updateTransition();
+          if (app.resultPhase === 1 && app.confettiActive && !app.particles.some(p => p.type === "confetti")) {
+            app.resultPhase = 2;
+          }
+          draw();
+        } catch (error) {
+          handleFatal(error);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      function decayAnimations() {
+        const challenge = app.currentChallenge;
+        if (!challenge) {
+          return;
+        }
+        challenge.shake = Math.max(0, (challenge.shake || 0) - 0.08);
+        challenge.flash = Math.max(0, (challenge.flash || 0) - 0.05);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, app.width, app.height);
+        app.hotspots = [];
+        drawBackground();
+        if (app.phase === "loading") {
+          drawLoading();
+        } else if (app.phase === "tutorial") {
+          drawTutorialScreen();
+        } else if (app.phase === "boot") {
+          drawBootScreen();
+        } else if (app.phase === "playing") {
+          drawGameScreen();
+        } else if (app.phase === "result") {
+          drawResultScreen();
+        } else if (app.phase === "error") {
+          drawErrorFallback();
+        }
+        drawStatusBanner();
+        if (app.modal) {
+          drawModal();
+        }
+        drawParticles();
+        if (app.phase === "playing") {
+          if (app.paused) {
+            statusChip.textContent = "PAUSED";
+          } else if (app.phase === "tutorial") {
+            statusChip.textContent = "GUIDED TUTORIAL";
+          } else if (EMBED_SINGLE) {
+            const remain = getEmbedCountdownRemainingMs();
+            statusChip.textContent = "VERIFYING / " + (remain / 1000).toFixed(1) + "S";
+          } else {
+            statusChip.textContent = "VERIFYING / OFFLINE ONLY";
+          }
+        } else {
+          statusChip.textContent = app.phase === "tutorial" ? "GUIDED TUTORIAL" : "OFFLINE HUMAN CHECK";
+        }
+        if (keyboardHint) {
+          keyboardHint.style.display = (!app.isMobile && (app.phase === "tutorial" || app.phase === "boot" || app.phase === "playing")) ? "inline-flex" : "none";
+        }
+      }
+
+      function drawBackground() {
+        const { x, y, w, h } = app.stageRect;
+        const glow = ctx.createRadialGradient(app.width * 0.65, app.height * 0.1, 10, app.width * 0.65, app.height * 0.1, app.height * 0.8);
+        glow.addColorStop(0, "rgba(75, 127, 215, 0.22)");
+        glow.addColorStop(1, "rgba(9, 12, 24, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, app.width, app.height);
+
+        for (let index = 0; index < 16; index += 1) {
+          const offset = index / 15;
+          ctx.strokeStyle = "rgba(255,255,255," + (0.03 + offset * 0.02) + ")";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x - 28 - index * 2, y - 28 - index * 2, w + 56 + index * 4, h + 56 + index * 4);
+        }
+      }
+
+      function drawLoading() {
+        const card = getCenteredCard(280, 220);
+        drawGlassCard(card, "离线资源装载中");
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "600 18px 'Microsoft YaHei'";
+        ctx.fillText("正在预热本地验证流程…", card.x + 24, card.y + 86);
+        const bar = { x: card.x + 24, y: card.y + 130, w: card.w - 48, h: 12 };
+        roundedRect(ctx, bar.x, bar.y, bar.w, bar.h, 999);
+        ctx.fillStyle = "rgba(255,255,255,0.1)";
+        ctx.fill();
+        const progress = (Math.sin(app.tick / 520) + 1) / 2;
+        roundedRect(ctx, bar.x, bar.y, bar.w * progress, bar.h, 999);
+        ctx.fillStyle = "rgba(64, 142, 255, 0.95)";
+        ctx.fill();
+        ctx.fillStyle = "rgba(214, 225, 246, 0.88)";
+        ctx.font = "500 14px 'Microsoft YaHei'";
+        ctx.fillText("不联网，不请求，全部本地运行", card.x + 24, card.y + 176);
+      }
+
+      function drawBootScreen() {
+        const isMob = app.isMobile;
+        const cardW = Math.min(app.stageRect.w - 6, 352);
+        const cardH = Math.min(app.stageRect.h - 6, isMob ? 480 : 560);
+        const card = getCenteredCard(cardW, cardH);
+        drawFrostedPanel(card, 22);
+        const ribbon = { x: card.x + 22, y: card.y + 24, w: 112, h: 28 };
+        drawBadge(ribbon, "INTERACTIVE");
+        ctx.fillStyle = "#eff4ff";
+        ctx.font = (isMob ? "700 30px" : "700 38px") + " 'Microsoft YaHei'";
+        ctx.fillText("你是\"人机\"吗！", card.x + 22, card.y + (isMob ? 96 : 110));
+        ctx.fillStyle = "rgba(224,232,246,0.82)";
+        ctx.font = (isMob ? "500 13px" : "500 16px") + " 'Microsoft YaHei'";
+        wrapText("5 关，每关 1 道精华验证题。秋千→公交拼图→公交→图形→楼梯，图不重样——证明你是人类。", card.x + 22, card.y + (isMob ? 130 : 150), card.w - 44, isMob ? 22 : 26);
+        const startButton = { x: card.x + 22, y: card.y + card.h - 80, w: card.w - 44, h: 52 };
+        const columns = 2;
+        const gap = 10;
+        const cellH = 42;
+        const rows = Math.ceil(LEVEL_COUNT / columns);
+        const cellW = (card.w - 44 - gap) / columns;
+        const gridH = rows * cellH + (rows - 1) * gap;
+        const gridBottom = startButton.y - 18;
+        const gridTop = gridBottom - gridH;
+        const metaBase = Math.min(card.y + 252, gridTop - 92);
+
+        drawMetaRow(card.x + 22, metaBase, card.w - 44, "当前记录", formatBestRecord());
+        const safeSelected = clamp(app.selectedLevel || 0, 0, LEVEL_COUNT - 1);
+        const selectedName = LEVELS[safeSelected] ? LEVELS[safeSelected].name : ("第 " + (safeSelected + 1) + " 关");
+        drawMetaRow(card.x + 22, metaBase + 44, card.w - 44, "起始关卡", selectedName);
+
+        /* 有存档时显示继续按钮 */
+        let resumeOffset = 0;
+        if (app.savedProgress) {
+          const sp = app.savedProgress;
+          const resumeY = metaBase + 86;
+          const resumeBtn = { x: card.x + 22, y: resumeY, w: card.w - 44, h: 48 };
+          roundedRect(ctx, resumeBtn.x, resumeBtn.y, resumeBtn.w, resumeBtn.h, 14);
+          ctx.fillStyle = makeVerticalGradient(resumeBtn.x, resumeBtn.y, resumeBtn.x, resumeBtn.y + resumeBtn.h, ["#31c36a", "#1f9e50"]);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.28)";
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 16px 'Microsoft YaHei'";
+          const resumeLabel = "▶ 继续闯关（第 " + (sp.levelIndex + 1) + " 关 · 第 " + (sp.challengeIndex + 1) + " 题）";
+          const rlw = ctx.measureText(resumeLabel).width;
+          ctx.fillText(resumeLabel, resumeBtn.x + (resumeBtn.w - rlw) / 2, resumeBtn.y + 30);
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.font = "500 11px 'Microsoft YaHei'";
+          const subInfo = "已用时 " + formatTime(sp.elapsed || 0) + " · " + sp.errors + " 次失误";
+          const siw = ctx.measureText(subInfo).width;
+          ctx.fillText(subInfo, resumeBtn.x + (resumeBtn.w - siw) / 2, resumeBtn.y + 44);
+          app.hotspots.push({ id: "resume-game", rect: resumeBtn });
+          resumeOffset = 62;
+        }
+
+        const adjustedGridTop = gridTop + resumeOffset;
+
+        ctx.fillStyle = "rgba(214, 225, 246, 0.88)";
+        ctx.font = "600 13px 'Microsoft YaHei'";
+        ctx.fillText("选择起始关卡", card.x + 22, adjustedGridTop - 16);
+
+        for (let index = 0; index < LEVEL_COUNT; index += 1) {
+          const row = Math.floor(index / columns);
+          const col = index % columns;
+          const rect = {
+            x: card.x + 22 + col * (cellW + gap),
+            y: adjustedGridTop + row * (cellH + gap),
+            w: cellW,
+            h: cellH
+          };
+          const level = LEVELS[index];
+          ctx.font = "700 14px 'Microsoft YaHei'";
+          const title = level ? level.name : ("第 " + (index + 1) + " 关");
+          const label = "第 " + (index + 1) + " 关 · " + clipText(title, rect.w - 72);
+          drawSoftButton(rect, label, index === safeSelected, 14);
+          app.hotspots.push({ id: "pick-level-" + index, rect });
+        }
+
+        drawPrimaryButton(startButton, "从第 " + (safeSelected + 1) + " 关开始");
+        app.hotspots.push({ id: "start-game", rect: startButton });
+
+        /* 排行榜小卡片 */
+        const records = loadLeaderboard();
+        if (records.length > 0) {
+          const lbCardW = Math.min(app.stageRect.w - 24, 352);
+          const lbCardH = 48 + Math.min(records.length, 5) * 24 + 10;
+          const lbCard = {
+            x: (app.width - lbCardW) / 2,
+            y: card.y + card.h + 14,
+            w: lbCardW,
+            h: Math.min(lbCardH, app.height - (card.y + card.h + 14) - 12)
+          };
+          if (lbCard.h > 60) {
+            roundedRect(ctx, lbCard.x, lbCard.y, lbCard.w, lbCard.h, 16);
+            ctx.fillStyle = "rgba(14, 24, 40, 0.52)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.06)";
+            ctx.stroke();
+            drawLeaderboard(lbCard.x + 16, lbCard.y + 6, lbCard.w - 32, lbCard.h - 6);
+          }
+        }
+      }
+
+      function drawTutorialScreen() {
+        const stepIndex = clamp(app.tutorialStep || 0, 0, TUTORIAL_STEPS.length - 1);
+        const step = TUTORIAL_STEPS[stepIndex];
+        const isMob = app.isMobile;
+        const card = getCenteredCard(Math.min(app.stageRect.w - 10, 380), Math.min(app.stageRect.h - 10, isMob ? 460 : 500));
+        drawFrostedPanel(card, 22);
+        drawBadge({ x: card.x + 22, y: card.y + 24, w: 118, h: 28 }, "TUTORIAL");
+        ctx.fillStyle = "#eff4ff";
+        ctx.font = (isMob ? "700 26px" : "700 32px") + " 'Microsoft YaHei'";
+        ctx.fillText("新手教程", card.x + 22, card.y + (isMob ? 92 : 102));
+        ctx.fillStyle = "rgba(224,232,246,0.84)";
+        ctx.font = (isMob ? "500 13px" : "500 15px") + " 'Microsoft YaHei'";
+        wrapText("先完成教学，再解锁后面的正式关卡。", card.x + 22, card.y + (isMob ? 122 : 138), card.w - 44, isMob ? 22 : 24);
+
+        for (let i = 0; i < TUTORIAL_STEPS.length; i += 1) {
+          const dotX = card.x + 22 + i * 34;
+          const dotY = card.y + (isMob ? 168 : 182);
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 9, 0, Math.PI * 2);
+          ctx.fillStyle = i <= stepIndex ? "#53a2ff" : "rgba(255,255,255,0.16)";
+          ctx.fill();
+          ctx.strokeStyle = i === stepIndex ? "rgba(255,255,255,0.42)" : "rgba(255,255,255,0.12)";
+          ctx.stroke();
+        }
+
+        const infoCard = {
+          x: card.x + 18,
+          y: card.y + (isMob ? 194 : 208),
+          w: card.w - 36,
+          h: isMob ? 170 : 188
+        };
+        roundedRect(ctx, infoCard.x, infoCard.y, infoCard.w, infoCard.h, 18);
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.stroke();
+        ctx.fillStyle = "#f7fbff";
+        ctx.font = "700 20px 'Microsoft YaHei'";
+        wrapText(step.title, infoCard.x + 18, infoCard.y + 34, infoCard.w - 36, 28);
+        ctx.fillStyle = "rgba(223,232,246,0.88)";
+        ctx.font = (isMob ? "500 14px" : "500 15px") + " 'Microsoft YaHei'";
+        wrapText(step.body, infoCard.x + 18, infoCard.y + 72, infoCard.w - 36, 25);
+        ctx.fillStyle = "#8fd0ff";
+        ctx.font = "600 13px 'Microsoft YaHei'";
+        wrapText(step.tip, infoCard.x + 18, infoCard.y + infoCard.h - 34, infoCard.w - 36, 22);
+
+        const prevBtn = { x: card.x + 18, y: card.y + card.h - 62, w: 104, h: 42 };
+        const nextBtn = { x: card.x + card.w - 140, y: card.y + card.h - 62, w: 122, h: 42 };
+        if (stepIndex > 0) {
+          drawSoftButton(prevBtn, "上一步", false, 12);
+          app.hotspots.push({ id: "tutorial-prev", rect: prevBtn });
+        }
+        drawPrimaryButton(nextBtn, stepIndex >= TUTORIAL_STEPS.length - 1 ? "完成教程" : "下一步", 12);
+        app.hotspots.push({ id: "tutorial-next", rect: nextBtn });
+      }
+
+      function drawGameScreen() {
+        drawHistoryWindows();
+        const challenge = app.currentChallenge;
+        if (!challenge) {
+          return;
+        }
+
+        /* 过渡动画处理 */
+        if (app.transition) {
+          const trans = app.transition;
+          const panel = {
+            x: app.stageRect.x + 12,
+            y: app.stageRect.y + 26,
+            w: app.stageRect.w - 24,
+            h: app.stageRect.h - 52
+          };
+          app.panelRect = panel;
+          if (trans.phase === "out") {
+            // 缩小 + 上飘 + 淡出
+            const t = trans.progress;
+            const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            ctx.save();
+            ctx.globalAlpha = 1 - ease * 0.85;
+            ctx.translate(panel.x + panel.w / 2, panel.y + panel.h / 2);
+            ctx.scale(1 - ease * 0.12, 1 - ease * 0.12);
+            ctx.translate(-(panel.x + panel.w / 2), -(panel.y + panel.h / 2) + ease * 20);
+          } else if (trans.phase === "in") {
+            // 弹性滑入 + 淡入
+            const t = trans.progress;
+            const ease = 1 - Math.pow(1 - t, 4);
+            const bounce = Math.sin(t * Math.PI * 0.5);
+            ctx.save();
+            ctx.globalAlpha = ease;
+            const slideOffset = (1 - bounce) * 60;
+            ctx.translate(slideOffset, (1 - ease) * 12);
+          }
+          drawChallengeContent(panel, challenge);
+          ctx.restore();
+          return;
+        }
+
+        const panel = {
+          x: app.stageRect.x + 12,
+          y: app.stageRect.y + 26,
+          w: app.stageRect.w - 24,
+          h: app.stageRect.h - 52
+        };
+        app.panelRect = panel;
+        drawChallengeContent(panel, challenge);
+      }
+
+      function drawChallengeContent(panel, challenge) {
+        const shakeX = challenge.shake ? Math.sin(app.tick / 22) * 8 * challenge.shake : 0;
+        ctx.save();
+        ctx.translate(shakeX, 0);
+        drawWindow(panel, challenge);
+        if (challenge.type === "checkbox") {
+          drawCheckboxChallenge(panel, challenge);
+        } else if (challenge.type === "image-select") {
+          drawImageSelectChallenge(panel, challenge);
+        } else if (challenge.type === "hotspot-click") {
+          drawHotspotClickChallenge(panel, challenge);
+        } else if (challenge.type === "order-click") {
+          drawOrderClickChallenge(panel, challenge);
+        } else if (challenge.type === "shadow-drag") {
+          drawShadowDragChallenge(panel, challenge);
+        } else if (challenge.type === "jigsaw-slider") {
+          drawJigsawChallenge(panel, challenge);
+        } else if (challenge.type === "unlock-slider") {
+          drawUnlockChallenge(panel, challenge);
+        } else if (challenge.type === "captcha-input") {
+          drawCaptchaChallenge(panel, challenge);
+        }
+        ctx.restore();
+      }
+
+      function drawResultScreen() {
+        // 触发名字输入
+        if (app.resultPhase === 1 && !app.nameEntryShown) {
+          showNameEntry();
+        }
+
+        const unlockedAchievements = ACHIEVEMENT_DEFS.filter(d => app.achievements[d.id]);
+        const hasAchievements = unlockedAchievements.length > 0;
+        const records = loadLeaderboard();
+        const hasLeaderboard = records.length > 0;
+        const rankText = app.playerRank >= 0 ? ("（排名 #" + (app.playerRank + 1) + "）") : "";
+
+        let leaderH = 0;
+        if (hasLeaderboard) {
+          leaderH = 24 + Math.min(records.length, 5) * 24 + 30;
+        }
+
+        const isMob = app.isMobile;
+        const cardH = (isMob ? 280 : 330) + (hasAchievements ? (isMob ? 50 : 60) : 0) + leaderH;
+        const card = getCenteredCard(Math.min(app.stageRect.w - 6, 370), Math.min(cardH, app.stageRect.h - (isMob ? 60 : 20)));
+        drawFrostedPanel(card, 22);
+        drawBadge({ x: card.x + 22, y: card.y + 24, w: 88, h: 28 }, app.errors <= 2 ? "HUMAN" : "SUSPICIOUS");
+        const titleFont = isMob ? "700 22px" : "700 28px";
+        const bodyFont = isMob ? "500 12px" : "500 14px";
+        const metaStart = isMob ? 156 : 188;
+        const metaGap = isMob ? 22 : 26;
+        ctx.fillStyle = "#f3f7ff";
+        ctx.font = titleFont + " 'Microsoft YaHei'";
+        ctx.fillText(app.errors <= 1 ? ("五关通关" + rankText) : ("勉强过审" + rankText), card.x + 22, card.y + (isMob ? 84 : 98));
+        ctx.fillStyle = "rgba(224,232,246,0.84)";
+        ctx.font = bodyFont + " 'Microsoft YaHei'";
+        wrapText(app.errors <= 2 ? "你穿过了 5 个关卡、5 道验证，表现像个真正的耐烦人类。" : "你闯完了 5 道验证，过程虽曲折但光荣通关。", card.x + 22, card.y + (isMob ? 106 : 126), card.w - 44, isMob ? 18 : 22);
+        drawMetaRow(card.x + 22, card.y + metaStart, card.w - 44, "总耗时", formatTime(app.elapsed));
+        drawMetaRow(card.x + 22, card.y + metaStart + metaGap, card.w - 44, "总失误", String(app.errors));
+        drawMetaRow(card.x + 22, card.y + metaStart + metaGap * 2, card.w - 44, "最佳纪录", formatBestRecord());
+
+        let buttonBase = card.y + (isMob ? 226 : 276);
+
+        if (hasAchievements) {
+          const achTitleY = card.y + (isMob ? 218 : 264);
+          const badgeY = card.y + (isMob ? 224 : 270);
+          ctx.fillStyle = "rgba(255,215,0,0.25)";
+          ctx.font = "600 11px 'Microsoft YaHei'";
+          ctx.fillText("🏆 成就", card.x + 22, achTitleY);
+          unlockedAchievements.forEach((def, i) => {
+            const bx = card.x + 22 + i * 100;
+            const by = badgeY;
+            roundedRect(ctx, bx, by, 92, 32, 10);
+            ctx.fillStyle = "rgba(255,255,255,0.06)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.12)";
+            ctx.stroke();
+            ctx.fillStyle = "#f3f7ff";
+            ctx.font = "11px 'Microsoft YaHei'";
+            ctx.fillText(def.icon + " " + def.name, bx + 6, by + 22);
+          });
+          buttonBase = card.y + (isMob ? 290 : 340);
+        }
+
+        if (hasLeaderboard) {
+          const lbY = buttonBase;
+          drawLeaderboard(card.x + 22, lbY, card.w - 44, leaderH);
+          buttonBase = lbY + leaderH + 8;
+        }
+
+        const back = { x: card.x + 22, y: buttonBase, w: card.w - 44, h: 40 };
+        drawSoftButton(back, "返回选关", false, 14);
+        app.hotspots.push({ id: "return-boot", rect: back });
+        const button = { x: card.x + 22, y: buttonBase + 50, w: card.w - 44, h: 46 };
+        drawPrimaryButton(button, "再次证明");
+        app.hotspots.push({ id: "restart-game", rect: button });
+      }
+
+      function drawErrorFallback() {
+        drawGlassCard(getCenteredCard(300, 200), "系统异常");
+      }
+
+      function drawWindow(panel, challenge) {
+        const headerH = 56;
+        const skin = challenge.skin || "clean";
+        const skinMap = {
+          clean: ["#8ab7ff", "#3f82f7", "#2f6be8"],
+          classic: ["#d4e1f5", "#97b4de", "#6f91c7"],
+          steam: ["#7894b5", "#355579", "#20354d"],
+          warning: ["#f4d4d9", "#d99bab", "#bf6a83"]
+        };
+        roundedRect(ctx, panel.x, panel.y, panel.w, panel.h, 22);
+        ctx.fillStyle = "rgba(241, 245, 252, 0.95)";
+        ctx.fill();
+        ctx.shadowColor = "rgba(0,0,0,0.35)";
+        ctx.shadowBlur = 40;
+        ctx.shadowOffsetY = 18;
+        roundedRect(ctx, panel.x, panel.y, panel.w, panel.h, 22);
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+        ctx.shadowColor = "transparent";
+        ctx.stroke();
+
+        roundedRect(ctx, panel.x, panel.y, panel.w, headerH, 22);
+        ctx.fillStyle = makeVerticalGradient(panel.x, panel.y, panel.x, panel.y + headerH, skinMap[skin] || skinMap.clean);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 18px 'Microsoft YaHei'";
+        ctx.fillText(challenge.title, panel.x + 18, panel.y + 34);
+        ctx.font = "600 11px 'Microsoft YaHei'";
+        ctx.fillText("第 " + challenge.level + " / " + LEVEL_COUNT + " 关  ·  " + challenge.challengeNo + " / " + (CHALLENGES_PER_LEVEL[challenge.level - 1] || 10), panel.x + 18, panel.y + 49);
+
+        /* 菜单按钮 ☰ */
+        const menuBtn = { x: panel.x + panel.w - 92, y: panel.y + 13, w: 28, h: 28 };
+        roundedRect(ctx, menuBtn.x, menuBtn.y, menuBtn.w, menuBtn.h, 8);
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.3)";
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.font = "700 16px 'Segoe UI Symbol', sans-serif";
+        ctx.fillText("☰", menuBtn.x + 7, menuBtn.y + 20);
+        app.hotspots.push({ id: "game-menu", rect: menuBtn, panel: panel });
+
+        ctx.fillStyle = "#14213d";
+        ctx.font = "600 16px 'Microsoft YaHei'";
+        wrapText(challenge.prompt, panel.x + 18, panel.y + 88, panel.w - 36, 24);
+        ctx.fillStyle = "#6b7c98";
+        ctx.font = "500 12px 'Microsoft YaHei'";
+        ctx.fillText("离线运行 / 本地资源", panel.x + 18, panel.y + panel.h - 16);
+      }
+
+      function drawHistoryWindows() {
+        const baseX = app.stageRect.x + 36;
+        const baseY = app.stageRect.y + 28;
+        app.history.forEach((item, index) => {
+          const card = {
+            x: baseX + index * 18,
+            y: baseY + index * 22,
+            w: app.stageRect.w - 84,
+            h: 126
+          };
+          roundedRect(ctx, card.x, card.y, card.w, card.h, 18);
+          ctx.fillStyle = "rgba(225, 233, 247," + (0.22 - index * 0.04) + ")";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.08)";
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,0.7)";
+          ctx.font = "600 13px 'Microsoft YaHei'";
+          ctx.fillText(item.type === "skip" ? item.title : item.title + " 已通过", card.x + 16, card.y + 28);
+          ctx.fillStyle = "rgba(225,233,247,0.46)";
+          ctx.font = "500 12px 'Microsoft YaHei'";
+          wrapText(item.prompt, card.x + 16, card.y + 54, card.w - 32, 18);
+        });
+      }
+
+      function drawCheckboxChallenge(panel, challenge) {
+        const box = { x: panel.x + 28, y: panel.y + 150, w: panel.w - 56, h: 96 };
+        roundedRect(ctx, box.x, box.y, box.w, box.h, 16);
+        ctx.fillStyle = "rgba(245,248,252,0.98)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(28, 49, 87, 0.12)";
+        ctx.stroke();
+
+        const check = { x: box.x + 18, y: box.y + 24, w: 34, h: 34 };
+        ctx.strokeStyle = "#93a6c4";
+        ctx.lineWidth = 2;
+        roundedRect(ctx, check.x, check.y, check.w, check.h, 8);
+        ctx.stroke();
+        if (challenge.checkboxMarked) {
+          ctx.beginPath();
+          ctx.moveTo(check.x + 8, check.y + 17);
+          ctx.lineTo(check.x + 15, check.y + 25);
+          ctx.lineTo(check.x + 27, check.y + 9);
+          ctx.strokeStyle = "#1f8bff";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "600 16px 'Microsoft YaHei'";
+        wrapText("进行离线人机身份验证", check.x + 52, check.y + 18, box.w - 180, 18);
+        ctx.fillStyle = "#6b7c98";
+        ctx.font = "500 12px 'Microsoft YaHei'";
+        wrapText("轻触复选框开始验证", check.x + 52, check.y + 42, box.w - 180, 16);
+        app.hotspots.push({ id: "check-human", rect: { x: check.x - 6, y: check.y - 6, w: box.w - 140, h: 58 } });
+
+        const footerX = box.x + box.w - 98;
+        ctx.fillStyle = "#5d6b83";
+        ctx.font = "700 18px 'Segoe UI', sans-serif";
+        ctx.fillText("CHECK", footerX, box.y + 44);
+        ctx.font = "500 10px 'Microsoft YaHei'";
+        ctx.fillText("offline only", footerX + 2, box.y + 60);
+      }
+
+      function drawImageSelectChallenge(panel, challenge) {
+        const image = app.assets[challenge.imageKey];
+        const top = panel.y + 124;
+        const card = {
+          x: panel.x + 18,
+          y: top,
+          w: panel.w - 36,
+          h: panel.h - 220
+        };
+        roundedRect(ctx, card.x, card.y, card.w, card.h, 14);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.08)";
+        ctx.stroke();
+
+        const titleBar = { x: card.x, y: card.y, w: card.w, h: 48 };
+        roundedRect(ctx, titleBar.x, titleBar.y, titleBar.w, titleBar.h, 14);
+        ctx.fillStyle = "#f7f8fb";
+        ctx.fill();
+        const keyword = challenge.keyword || "目标";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 18px 'Microsoft YaHei'";
+        ctx.fillText("请选出所有包含：", titleBar.x + 16, titleBar.y + 30);
+
+        ctx.font = "700 14px 'Microsoft YaHei'";
+        const tagWidth = Math.max(82, ctx.measureText(keyword).width + 28);
+        const tag = { x: titleBar.x + titleBar.w - tagWidth - 14, y: titleBar.y + 10, w: tagWidth, h: 28 };
+        roundedRect(ctx, tag.x, tag.y, tag.w, tag.h, 999);
+        ctx.fillStyle = "rgba(47, 129, 255, 0.12)";
+        ctx.fill();
+        ctx.fillStyle = "#1d4ed8";
+        ctx.font = "700 14px 'Microsoft YaHei'";
+        ctx.fillText(keyword, tag.x + 14, tag.y + 19);
+
+        const gridGap = 6;
+        const gridCount = challenge.grid;
+        const gridTop = card.y + 60;
+        const gridSize = Math.min(card.w - 20, card.h - 126);
+        const gridX = card.x + (card.w - gridSize) / 2;
+        const gridY = gridTop;
+        const cellSize = (gridSize - gridGap * (gridCount - 1)) / gridCount;
+        const crop = challenge.crop;
+
+        for (let row = 0; row < gridCount; row += 1) {
+          for (let col = 0; col < gridCount; col += 1) {
+            const index = row * gridCount + col;
+            const x = gridX + col * (cellSize + gridGap);
+            const y = gridY + row * (cellSize + gridGap);
+            const srcX = crop.sx + (crop.sw / gridCount) * col;
+            const srcY = crop.sy + (crop.sh / gridCount) * row;
+            const srcW = crop.sw / gridCount;
+            const srcH = crop.sh / gridCount;
+            ctx.save();
+            roundedRect(ctx, x, y, cellSize, cellSize, 4);
+            ctx.clip();
+            ctx.drawImage(image, srcX, srcY, srcW, srcH, x, y, cellSize, cellSize);
+            ctx.restore();
+            ctx.strokeStyle = "rgba(255,255,255,0.85)";
+            ctx.lineWidth = 2;
+            roundedRect(ctx, x, y, cellSize, cellSize, 4);
+            ctx.stroke();
+            if (challenge.selected.includes(index)) {
+              ctx.fillStyle = "rgba(47,129,255,0.25)";
+              roundedRect(ctx, x, y, cellSize, cellSize, 4);
+              ctx.fill();
+              drawCheckSeal(x + cellSize - 16, y + 16, 15);
+            }
+            app.hotspots.push({ id: "tile-" + index, rect: { x, y, w: cellSize, h: cellSize } });
+          }
+        }
+
+        const refresh = { x: card.x + 12, y: card.y + card.h - 52, w: 42, h: 42 };
+        const confirm = { x: card.x + card.w - 106, y: card.y + card.h - 52, w: 94, h: 42 };
+        drawIconButton(refresh, "↻");
+        drawPrimaryButton(confirm, "确认", 12);
+        app.hotspots.push({ id: "refresh-grid", rect: refresh });
+        app.hotspots.push({ id: "confirm-grid", rect: confirm });
+      }
+
+      function drawJigsawChallenge(panel, challenge) {
+        const image = app.assets[challenge.imageKey];
+        const board = {
+          x: panel.x + 26,
+          y: panel.y + 150,
+          w: panel.w - 52,
+          h: Math.min(230, panel.h - 290)
+        };
+        const holeSize = Math.min(board.w * challenge.blockRatio, 62);
+        const holeX = board.x + (board.w - holeSize) * challenge.target;
+        const holeY = board.y + board.h * 0.42;
+        const drawX = board.x + (board.w - holeSize) * challenge.progress;
+        const scaleX = challenge.crop.sw / board.w;
+        const scaleY = challenge.crop.sh / board.h;
+        const srcPieceX = challenge.crop.sx + (holeX - board.x) * scaleX;
+        const srcPieceY = challenge.crop.sy + (holeY - board.y) * scaleY;
+        const srcPieceW = holeSize * scaleX;
+        const srcPieceH = holeSize * scaleY;
+
+        ctx.save();
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.clip();
+        ctx.drawImage(
+          image,
+          challenge.crop.sx,
+          challenge.crop.sy,
+          challenge.crop.sw,
+          challenge.crop.sh,
+          board.x,
+          board.y,
+          board.w,
+          board.h
+        );
+        ctx.fillStyle = "rgba(4, 12, 26, 0.42)";
+        ctx.fillRect(board.x, board.y, board.w, board.h);
+        ctx.globalCompositeOperation = "destination-out";
+        roundedRect(ctx, holeX, holeY, holeSize, holeSize, 14);
+        ctx.fill();
+        ctx.restore();
+
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.strokeStyle = "rgba(255,255,255,0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.save();
+        roundedRect(ctx, drawX, holeY, holeSize, holeSize, 14);
+        ctx.clip();
+        ctx.drawImage(image, srcPieceX, srcPieceY, srcPieceW, srcPieceH, drawX, holeY, holeSize, holeSize);
+        ctx.restore();
+        roundedRect(ctx, drawX, holeY, holeSize, holeSize, 14);
+        ctx.strokeStyle = "rgba(255,255,255,0.92)";
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        roundedRect(ctx, drawX + 10, holeY + 10, holeSize - 20, 8, 999);
+        ctx.fill();
+
+        drawSlider(panel, challenge, panel.y + panel.h - 108, "拖动滑块完成拼图");
+      }
+
+      function drawHotspotClickChallenge(panel, challenge) {
+        const image = app.assets[challenge.imageKey];
+        const board = {
+          x: panel.x + 26,
+          y: panel.y + 148,
+          w: panel.w - 52,
+          h: Math.min(286, panel.h - 272)
+        };
+        ctx.save();
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.clip();
+        ctx.drawImage(
+          image,
+          challenge.crop.sx,
+          challenge.crop.sy,
+          challenge.crop.sw,
+          challenge.crop.sh,
+          board.x,
+          board.y,
+          board.w,
+          board.h
+        );
+        ctx.restore();
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.strokeStyle = "rgba(255,255,255,0.72)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(board.x + board.w / 2, board.y);
+        ctx.lineTo(board.x + board.w / 2, board.y + board.h);
+        ctx.moveTo(board.x, board.y + board.h / 2);
+        ctx.lineTo(board.x + board.w, board.y + board.h / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#5d6b83";
+        ctx.font = "500 13px 'Microsoft YaHei'";
+        ctx.fillText("直接点击目标区域，不需要额外确认。", board.x + 4, board.y + board.h + 28);
+        app.hotspots.push({ id: "hotspot-area", rect: board });
+      }
+
+      function drawOrderClickChallenge(panel, challenge) {
+        const image = app.assets[challenge.imageKey];
+        const board = {
+          x: panel.x + 26,
+          y: panel.y + 148,
+          w: panel.w - 52,
+          h: Math.min(286, panel.h - 272)
+        };
+        ctx.save();
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.clip();
+        ctx.drawImage(
+          image,
+          challenge.crop.sx,
+          challenge.crop.sy,
+          challenge.crop.sw,
+          challenge.crop.sh,
+          board.x,
+          board.y,
+          board.w,
+          board.h
+        );
+        ctx.restore();
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 16);
+        ctx.strokeStyle = "rgba(255,255,255,0.72)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        challenge.points.forEach((point, index) => {
+          const px = board.x + (point.x / challenge.crop.sw) * board.w;
+          const py = board.y + (point.y / challenge.crop.sh) * board.h;
+          const state = index < challenge.orderProgress ? "done" : index === challenge.orderProgress ? "next" : "idle";
+          ctx.beginPath();
+          ctx.arc(px, py, 24, 0, Math.PI * 2);
+          ctx.fillStyle = state === "done" ? "rgba(49,195,106,0.92)" : state === "next" ? "rgba(255,95,162,0.9)" : "rgba(255,255,255,0.22)";
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = state === "idle" ? "rgba(255,255,255,0.75)" : "#ffffff";
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 18px 'Segoe UI', sans-serif";
+          const textWidth = ctx.measureText(point.label).width;
+          ctx.fillText(point.label, px - textWidth / 2, py + 6);
+          app.hotspots.push({ id: "order-" + index, rect: { x: px - 28, y: py - 28, w: 56, h: 56 } });
+        });
+
+        ctx.fillStyle = "#5d6b83";
+        ctx.font = "500 13px 'Microsoft YaHei'";
+        ctx.fillText("按顺序点击光点，点错会从头开始。", board.x + 4, board.y + board.h + 28);
+      }
+
+      function drawShadowDragChallenge(panel, challenge) {
+        const card = {
+          x: panel.x + 18,
+          y: panel.y + 132,
+          w: panel.w - 36,
+          h: panel.h - 206
+        };
+        const board = {
+          x: card.x + 10,
+          y: card.y + 22,
+          w: card.w - 116,
+          h: card.h - 90
+        };
+        const tray = {
+          x: board.x + board.w + 10,
+          y: board.y,
+          w: 96,
+          h: board.h
+        };
+        roundedRect(ctx, card.x, card.y, card.w, card.h, 16);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.08)";
+        ctx.stroke();
+
+        roundedRect(ctx, board.x, board.y, board.w, board.h, 14);
+        ctx.fillStyle = makeVerticalGradient(board.x, board.y, board.x, board.y + board.h, ["#40385f", "#22263f", "#161a2c"]);
+        ctx.fill();
+        for (let dot = 0; dot < 36; dot += 1) {
+          ctx.fillStyle = "rgba(255,255,255," + (0.08 + (dot % 3) * 0.05) + ")";
+          ctx.beginPath();
+          ctx.arc(board.x + (dot * 27) % board.w, board.y + ((dot * 41) % board.h), 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        roundedRect(ctx, tray.x, tray.y, tray.w, tray.h, 14);
+        ctx.fillStyle = "rgba(25,32,50,0.92)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.stroke();
+
+        const slotPositions = [
+          { x: 0.2, y: 0.34 },
+          { x: 0.5, y: 0.63 },
+          { x: 0.78, y: 0.46 }
+        ];
+        challenge.shadowSlots = challenge.pieces.map((piece, index) => {
+          const slot = slotPositions[index % slotPositions.length];
+          const rect = {
+            x: board.x + board.w * slot.x - 32,
+            y: board.y + board.h * slot.y - 32,
+            w: 64,
+            h: 64
+          };
+          drawShadowShape(piece.shape, rect.x + rect.w / 2, rect.y + rect.h / 2, 0.78, "rgba(255,255,255,0.12)", "rgba(255,255,255,0.22)");
+          return { index, shape: piece.shape, rect };
+        });
+
+        challenge.pieces.forEach((piece, index) => {
+          let rect;
+          if (piece.slotIndex >= 0) {
+            rect = challenge.shadowSlots[piece.slotIndex].rect;
+          } else if (app.drag && app.drag.type === "shadow-drag" && app.drag.pieceId === piece.id) {
+            rect = { x: piece.dragX, y: piece.dragY, w: 68, h: 68 };
+          } else {
+            rect = {
+              x: tray.x + 14,
+              y: tray.y + 14 + index * 86,
+              w: 68,
+              h: 68
+            };
+          }
+          roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 14);
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(15,23,42,0.08)";
+          ctx.stroke();
+          drawShadowShape(piece.shape, rect.x + rect.w / 2, rect.y + rect.h / 2, 0.7, piece.color, "rgba(23,31,50,0.2)");
+          if (piece.slotIndex < 0) {
+            app.hotspots.push({ id: "shadow-item-" + piece.id, rect });
+          }
+        });
+
+        ctx.fillStyle = "#5d6b83";
+        ctx.font = "500 13px 'Microsoft YaHei'";
+        ctx.fillText("把右侧贴片拖到左侧对应轮廓上。", card.x + 12, card.y + card.h - 18);
+      }
+
+      function drawUnlockChallenge(panel, challenge) {
+        const lockRect = {
+          x: panel.x + 26,
+          y: panel.y + 160,
+          w: panel.w - 52,
+          h: 160
+        };
+        roundedRect(ctx, lockRect.x, lockRect.y, lockRect.w, lockRect.h, 18);
+        ctx.fillStyle = makeVerticalGradient(lockRect.x, lockRect.y, lockRect.x, lockRect.y + lockRect.h, ["#f9fbff", "#e6edf8"]);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.08)";
+        ctx.stroke();
+
+        const lockX = lockRect.x + lockRect.w / 2;
+        ctx.fillStyle = "#1d4ed8";
+        ctx.beginPath();
+        ctx.arc(lockX, lockRect.y + 54, 26, Math.PI, 0);
+        ctx.strokeStyle = "#1d4ed8";
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        roundedRect(ctx, lockX - 36, lockRect.y + 54, 72, 62, 18);
+        ctx.fillStyle = "#2f81ff";
+        ctx.fill();
+        ctx.fillStyle = "#dbe9ff";
+        ctx.font = "700 15px 'Microsoft YaHei'";
+        ctx.fillText("LOCK", lockX - 22, lockRect.y + 93);
+        ctx.fillStyle = "#667892";
+        ctx.font = "500 14px 'Microsoft YaHei'";
+        ctx.fillText("检测到异常访问，请手动完成滑动解锁。", lockRect.x + 22, lockRect.y + 136);
+
+        drawSlider(panel, challenge, panel.y + panel.h - 108, "向右滑动解除限制");
+      }
+
+      function drawCaptchaChallenge(panel, challenge) {
+        const inputCard = {
+          x: panel.x + 24,
+          y: panel.y + 150,
+          w: panel.w - 48,
+          h: 236
+        };
+        roundedRect(ctx, inputCard.x, inputCard.y, inputCard.w, inputCard.h, 18);
+        ctx.fillStyle = "#fbfdff";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.08)";
+        ctx.stroke();
+
+        ctx.fillStyle = "#1f2937";
+        ctx.font = "600 17px 'Microsoft YaHei'";
+        ctx.fillText("您的操作出现异常，请输入验证码：", inputCard.x + 18, inputCard.y + 32);
+
+        const fakeInput = { x: inputCard.x + 18, y: inputCard.y + 54, w: inputCard.w - 36, h: 42 };
+        roundedRect(ctx, fakeInput.x, fakeInput.y, fakeInput.w, fakeInput.h, 10);
+        ctx.fillStyle = "rgba(240,244,249,0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(148,163,184,0.5)";
+        ctx.stroke();
+        const captchaRect = { x: inputCard.x + 18, y: inputCard.y + 112, w: 158, h: 64 };
+        app.captchaImageRect = captchaRect;
+        app.captchaControlsRect = { x: fakeInput.x + 6, y: fakeInput.y + 2 };
+        drawCaptchaImage(captchaRect, challenge.code);
+
+        ctx.fillStyle = "#7c3aed";
+        ctx.font = "600 14px 'Microsoft YaHei'";
+        wrapText("如看不清可换一张", captchaRect.x + captchaRect.w + 14, captchaRect.y + 26, inputCard.x + inputCard.w - 18 - (captchaRect.x + captchaRect.w + 14), 18);
+        ctx.fillStyle = "#64748b";
+        ctx.font = "500 13px 'Microsoft YaHei'";
+        ctx.fillText("请在上方输入框中填写大写字符", inputCard.x + 18, inputCard.y + 212);
+
+        updateCaptchaControls();
+      }
+
+      function drawCaptchaImage(rect, code) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
+        ctx.fillStyle = "#d9eef7";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(30,64,175,0.12)";
+        ctx.stroke();
+
+        const seeded = createSeededRandom(hashString(code));
+        for (let index = 0; index < 7; index += 1) {
+          ctx.beginPath();
+          const startX = rect.x + seeded() * rect.w;
+          const startY = rect.y + seeded() * rect.h;
+          const endX = rect.x + seeded() * rect.w;
+          const endY = rect.y + seeded() * rect.h;
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(
+            rect.x + seeded() * rect.w,
+            rect.y + seeded() * rect.h,
+            endX,
+            endY
+          );
+          ctx.strokeStyle = index % 2 === 0 ? "rgba(11, 83, 122, 0.8)" : "rgba(64, 115, 164, 0.65)";
+          ctx.lineWidth = 2 + (index % 3);
+          ctx.stroke();
+        }
+
+        const chars = code.split("");
+        chars.forEach((char, index) => {
+          const x = rect.x + 16 + index * 34;
+          const y = rect.y + 42 + Math.sin(app.tick / 180 + index) * 4;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate((-0.24 + index * 0.16) + Math.sin(app.tick / 350 + index) * 0.05);
+          ctx.fillStyle = "#0a4b79";
+          ctx.font = "700 34px 'Segoe UI', sans-serif";
+          ctx.fillText(char, 0, 0);
+          ctx.restore();
+        });
+      }
+
+      function drawSlider(panel, challenge, y, label) {
+        const track = { x: panel.x + 26, y, w: panel.w - 52, h: 42 };
+        roundedRect(ctx, track.x, track.y, track.w, track.h, 999);
+        ctx.fillStyle = "rgba(225,232,244,0.95)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(30, 41, 59, 0.08)";
+        ctx.stroke();
+
+        const filledW = Math.max(42, (track.w - 8) * challenge.progress);
+        roundedRect(ctx, track.x + 4, track.y + 4, filledW, track.h - 8, 999);
+        ctx.fillStyle = makeVerticalGradient(track.x, track.y, track.x, track.y + track.h, ["#7fb4ff", "#2f81ff"]);
+        ctx.fill();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+        ctx.font = "600 15px 'Microsoft YaHei'";
+        ctx.fillText(label, track.x + 54, track.y + 26);
+
+        const knobX = track.x + (track.w - 34) * challenge.progress;
+        const knob = { x: knobX, y: track.y + 4, w: 34, h: track.h - 8 };
+        roundedRect(ctx, knob.x, knob.y, knob.w, knob.h, 999);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.shadowColor = "rgba(47,129,255,0.25)";
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        ctx.strokeStyle = "rgba(30,41,59,0.08)";
+        ctx.shadowColor = "transparent";
+        ctx.stroke();
+        ctx.fillStyle = "#2f81ff";
+        ctx.font = "700 18px 'Segoe UI Symbol', sans-serif";
+        ctx.fillText("»", knob.x + 11, knob.y + 23);
+        app.hotspots.push({ id: "slider-track", rect: track });
+        app.hotspots.push({ id: "slider-knob", rect: knob });
+      }
+
+      function drawStatusBanner() {
+        const isMob = app.isMobile;
+        const barH = isMob ? 56 : 66;
+        const bar = {
+          x: app.stageRect.x + (isMob ? 6 : 10),
+          y: Math.min(app.height - barH - (isMob ? 4 : 0), app.stageRect.y + app.stageRect.h + (isMob ? 2 : 8)),
+          w: app.stageRect.w - (isMob ? 12 : 20),
+          h: barH
+        };
+        roundedRect(ctx, bar.x, bar.y, bar.w, bar.h, 16);
+        ctx.fillStyle = "rgba(7, 12, 22, 0.46)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.stroke();
+
+        /* 每道题计时 */
+        let challengeTimer = "";
+        if (EMBED_SINGLE && app.phase === "playing" && app.currentChallenge) {
+          const remainSec = Math.ceil(getEmbedCountdownRemainingMs() / 1000);
+          challengeTimer = "倒计时 " + remainSec + " 秒";
+        } else if (app.phase === "playing" && app.currentChallenge && app.currentChallenge.startTime) {
+          const ct = app.paused
+            ? (app.pauseStartAt - app.currentChallenge.startTime)
+            : (performance.now() - app.currentChallenge.startTime);
+          const cs = Math.max(0, Math.round(ct / 1000));
+          const cm = Math.floor(cs / 60);
+          const cRemain = cs % 60;
+          challengeTimer = "⏱ " + cm + ":" + String(cRemain).padStart(2, "0");
+        }
+
+        const right = "用时 " + formatTime(app.elapsed) + "  /  错误 " + app.errors;
+        const width = ctx.measureText(right).width;
+        const leftMax = bar.w - width - 42;
+        if (ctx.measureText(app.message || "等待操作…").width <= leftMax) {
+          ctx.fillStyle = app.messageKind === "success" ? "#79f2aa" : app.messageKind === "error" ? "#ff8d96" : app.messageKind === "warn" ? "#ffd28a" : "#d9e7ff";
+          ctx.font = "600 13px 'Microsoft YaHei'";
+          ctx.fillText(app.message || "等待操作…", bar.x + 16, bar.y + 24);
+          ctx.fillStyle = "rgba(217,231,255,0.72)";
+          ctx.font = "500 12px 'Microsoft YaHei'";
+          ctx.fillText(right, bar.x + bar.w - width - 16, bar.y + 24);
+          if (challengeTimer) {
+            const ct = Math.round((app.paused
+              ? (app.pauseStartAt - app.currentChallenge.startTime)
+              : (performance.now() - app.currentChallenge.startTime)) / 1000);
+            const timerColor = ct < 10 ? "#79f2aa" : ct < 30 ? "#ffd28a" : "#ff8d96";
+            ctx.fillStyle = timerColor;
+            ctx.font = "500 11px 'Microsoft YaHei'";
+            ctx.fillText(challengeTimer, bar.x + 16, bar.y + 44);
+          }
+        } else {
+          ctx.fillStyle = app.messageKind === "success" ? "#79f2aa" : app.messageKind === "error" ? "#ff8d96" : app.messageKind === "warn" ? "#ffd28a" : "#d9e7ff";
+          ctx.font = "600 13px 'Microsoft YaHei'";
+          ctx.fillText(clipText(app.message || "等待操作…", bar.w - 32), bar.x + 16, bar.y + 22);
+          ctx.fillStyle = "rgba(217,231,255,0.72)";
+          ctx.font = "500 12px 'Microsoft YaHei'";
+          ctx.fillText(right, bar.x + 16, bar.y + 46);
+          if (challengeTimer) {
+            const ct = Math.round((app.paused
+              ? (app.pauseStartAt - app.currentChallenge.startTime)
+              : (performance.now() - app.currentChallenge.startTime)) / 1000);
+            const timerColor = ct < 10 ? "#79f2aa" : ct < 30 ? "#ffd28a" : "#ff8d96";
+            ctx.fillStyle = timerColor;
+            ctx.font = "500 10px 'Microsoft YaHei'";
+            ctx.fillText(challengeTimer, bar.x + bar.w - 48, bar.y + 46);
+          }
+        }
+      }
+
+      function drawModal() {
+        const modal = app.modal;
+        if (!modal) {
+          return;
+        }
+        // 入场动画：记录首次出现时间
+        if (!modal._startTick) modal._startTick = app.tick;
+        const modalAge = Math.min(1, (app.tick - modal._startTick) / 220);
+        const scaleIn = 0.85 + 0.15 * (1 - Math.pow(1 - modalAge, 3));
+        const alphaIn = Math.pow(modalAge, 2);
+
+        const hasTwoButtons = !!(modal.button2 && modal.action2);
+        const cardH = hasTwoButtons ? 260 : 240;
+        ctx.save();
+        ctx.globalAlpha = alphaIn;
+        ctx.fillStyle = "rgba(7, 12, 22, 0.62)";
+        ctx.fillRect(0, 0, app.width, app.height);
+        const card = getCenteredCard(Math.min(app.stageRect.w - 12, 320), cardH);
+        ctx.translate(card.x + card.w / 2, card.y + card.h / 2);
+        ctx.scale(scaleIn, scaleIn);
+        ctx.translate(-(card.x + card.w / 2), -(card.y + card.h / 2));
+        roundedRect(ctx, card.x, card.y, card.w, card.h, 20);
+        ctx.fillStyle = "rgba(248, 250, 255, 0.98)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+        ctx.stroke();
+        const head = { x: card.x, y: card.y, w: card.w, h: 48 };
+        roundedRect(ctx, head.x, head.y, head.w, head.h, 20);
+        ctx.fillStyle = makeVerticalGradient(head.x, head.y, head.x, head.y + head.h, ["#f0b8c5", "#d97f97", "#bf5476"]);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 18px 'Microsoft YaHei'";
+        ctx.fillText(modal.title, card.x + 18, card.y + 31);
+        ctx.fillStyle = "#18253c";
+        ctx.font = "600 16px 'Microsoft YaHei'";
+        ctx.fillText(modal.subtitle || "系统提示", card.x + 18, card.y + 82);
+        ctx.fillStyle = "#4b5d7a";
+        ctx.font = "500 14px 'Microsoft YaHei'";
+        wrapText(modal.body, card.x + 18, card.y + 114, card.w - 36, 24);
+
+        if (hasTwoButtons) {
+          const gap = 10;
+          const bw = (card.w - 36 - gap) / 2;
+          const btn1 = { x: card.x + 18, y: card.y + card.h - 62, w: bw, h: 42 };
+          const btn2 = { x: btn1.x + bw + gap, y: btn1.y, w: bw, h: 42 };
+          drawSoftButton(btn1, modal.button || "确认", false, 12);
+          drawPrimaryButton(btn2, modal.button2 || "取消", 12);
+          app.hotspots.push({ id: "modal-confirm", rect: btn1 });
+          app.hotspots.push({ id: "modal-confirm2", rect: btn2 });
+        } else {
+          const button = { x: card.x + 18, y: card.y + card.h - 62, w: card.w - 36, h: 42 };
+          drawPrimaryButton(button, modal.button, 12);
+          app.hotspots.push({ id: "modal-confirm", rect: button });
+        }
+        ctx.restore();
+      }
+
+      function updateCaptchaControls() {
+        const challenge = app.currentChallenge;
+        if (app.phase === "playing" && !app.modal && challenge && challenge.type === "captcha-input" && app.captchaControlsRect) {
+          const base = app.captchaControlsRect;
+          captchaControls.classList.add("is-visible");
+          captchaControls.style.left = Math.max(12, Math.min(base.x, app.width - 288)) + "px";
+          captchaControls.style.top = base.y + "px";
+          captchaInput.value = challenge.userInput || "";
+        } else {
+          captchaControls.classList.remove("is-visible");
+        }
+      }
+
+      function drawGlassCard(rect, title) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 24);
+        ctx.fillStyle = "rgba(17, 28, 49, 0.68)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.stroke();
+        ctx.fillStyle = "#f2f6ff";
+        ctx.font = "700 22px 'Microsoft YaHei'";
+        ctx.fillText(title, rect.x + 24, rect.y + 50);
+      }
+
+      function drawFrostedPanel(rect, radius) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
+        ctx.fillStyle = "rgba(14, 24, 40, 0.56)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.1)";
+        ctx.stroke();
+      }
+
+      function drawBadge(rect, text) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 999);
+        ctx.fillStyle = "rgba(58, 126, 255, 0.18)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(122, 176, 255, 0.4)";
+        ctx.stroke();
+        ctx.fillStyle = "#9dc3ff";
+        ctx.font = "700 12px 'Segoe UI', sans-serif";
+        ctx.fillText(text, rect.x + 14, rect.y + 18);
+      }
+
+      function drawMetaRow(x, y, width, label, value) {
+        ctx.fillStyle = "rgba(183, 197, 221, 0.7)";
+        ctx.font = "600 13px 'Microsoft YaHei'";
+        ctx.fillText(label, x, y);
+        ctx.fillStyle = "#f0f5ff";
+        ctx.font = "600 14px 'Microsoft YaHei'";
+        wrapText(value, x + 68, y, width - 68, 22);
+      }
+
+      function drawPrimaryButton(rect, label, radius = 14) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
+        ctx.fillStyle = makeVerticalGradient(rect.x, rect.y, rect.x, rect.y + rect.h, ["#4390ff", "#1e67f1"]);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.24)";
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 17px 'Microsoft YaHei'";
+        const textWidth = ctx.measureText(label).width;
+        ctx.fillText(label, rect.x + (rect.w - textWidth) / 2, rect.y + rect.h / 2 + 6);
+      }
+
+      function drawSoftButton(rect, label, active = false, radius = 14) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
+        if (active) {
+          ctx.fillStyle = makeVerticalGradient(rect.x, rect.y, rect.x, rect.y + rect.h, ["#4390ff", "#1e67f1"]);
+        } else {
+          ctx.fillStyle = "rgba(255,255,255,0.08)";
+        }
+        ctx.fill();
+        ctx.strokeStyle = active ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.14)";
+        ctx.stroke();
+        ctx.fillStyle = active ? "#ffffff" : "#dbe8ff";
+        ctx.font = "700 14px 'Microsoft YaHei'";
+        const textWidth = ctx.measureText(label).width;
+        ctx.fillText(label, rect.x + (rect.w - textWidth) / 2, rect.y + rect.h / 2 + 6);
+      }
+
+      function drawIconButton(rect, glyph) {
+        roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 12);
+        ctx.fillStyle = "rgba(239,244,250,0.96)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.08)";
+        ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "700 22px 'Segoe UI Symbol', sans-serif";
+        ctx.fillText(glyph, rect.x + 10, rect.y + 27);
+      }
+
+      function drawCheckSeal(cx, cy, radius) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#2ec66c";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy);
+        ctx.lineTo(cx - 1, cy + 6);
+        ctx.lineTo(cx + 8, cy - 7);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      function flattenLevels(levels) {
+        const output = [];
+        levels.forEach((level, levelIndex) => {
+          level.challenges.forEach((challenge, challengeIndex) => {
+            output.push({
+              ...challenge,
+              level: levelIndex + 1,
+              levelName: level.name,
+              challengeNo: challengeIndex + 1,
+              absoluteIndex: output.length,
+              title: challenge.title || ("验证 " + (challengeIndex + 1))
+            });
+          });
+        });
+        return output;
+      }
+
+      function makeCheckbox(prompt, skin) {
+        return {
+          type: "checkbox",
+          title: "复选框确认",
+          prompt,
+          skin
+        };
+      }
+
+      function makeImageSelect(prompt, keyword, imageKey, grid, correct, crop, skin) {
+        return {
+          type: "image-select",
+          title: "图块点选",
+          prompt,
+          keyword,
+          imageKey,
+          grid,
+          correct,
+          crop,
+          skin
+        };
+      }
+
+      function makeHotspot(prompt, imageKey, crop, target, skin) {
+        return {
+          type: "hotspot-click",
+          title: "精准点按",
+          prompt,
+          imageKey,
+          crop,
+          target,
+          skin
+        };
+      }
+
+      function makeOrderClick(prompt, imageKey, crop, points, skin) {
+        return {
+          type: "order-click",
+          title: "顺序点按",
+          prompt,
+          imageKey,
+          crop,
+          points,
+          skin
+        };
+      }
+
+      function makeShadowDrag(prompt, shapes, skin) {
+        const palette = {
+          pear: "#93de72",
+          duck: "#ffcd47",
+          rocket: "#ff7b7b",
+          cloud: "#89d3ff"
+        };
+        return {
+          type: "shadow-drag",
+          title: "影子归位",
+          prompt,
+          skin,
+          pieces: shapes.map((shape, index) => ({
+            id: shape + "-" + index,
+            shape,
+            color: palette[shape] || "#c4d3ea"
+          }))
+        };
+      }
+
+      function makeJigsaw(prompt, imageKey, crop, skin) {
+        return {
+          type: "jigsaw-slider",
+          title: "滑块拼图",
+          prompt,
+          imageKey,
+          crop,
+          skin
+        };
+      }
+
+      function makeUnlock(prompt, skin) {
+        return {
+          type: "unlock-slider",
+          title: "滑动解锁",
+          prompt,
+          skin
+        };
+      }
+
+      function makeCaptcha(prompt, skin) {
+        return {
+          type: "captcha-input",
+          title: "字符验证码",
+          prompt,
+          skin
+        };
+      }
+
+      function drawShadowShape(shape, cx, cy, scale, fill, stroke) {
+        const size = 26 * scale;
+        ctx.save();
+        ctx.beginPath();
+        if (shape === "pear") {
+          ctx.moveTo(cx, cy - size * 1.1);
+          ctx.bezierCurveTo(cx + size * 0.95, cy - size * 1.25, cx + size * 1.2, cy - size * 0.2, cx + size * 0.85, cy + size * 0.7);
+          ctx.bezierCurveTo(cx + size * 0.45, cy + size * 1.45, cx - size * 0.45, cy + size * 1.45, cx - size * 0.85, cy + size * 0.7);
+          ctx.bezierCurveTo(cx - size * 1.2, cy - size * 0.2, cx - size * 0.95, cy - size * 1.25, cx, cy - size * 1.1);
+        } else if (shape === "duck") {
+          ctx.moveTo(cx - size * 0.95, cy + size * 0.25);
+          ctx.quadraticCurveTo(cx - size * 0.8, cy - size * 0.7, cx - size * 0.15, cy - size * 0.55);
+          ctx.quadraticCurveTo(cx + size * 0.15, cy - size, cx + size * 0.5, cy - size * 0.5);
+          ctx.quadraticCurveTo(cx + size * 1.15, cy - size * 0.45, cx + size * 0.88, cy + size * 0.1);
+          ctx.quadraticCurveTo(cx + size * 0.78, cy + size * 0.75, cx + size * 0.08, cy + size * 0.88);
+          ctx.quadraticCurveTo(cx - size * 0.4, cy + size * 0.82, cx - size * 0.95, cy + size * 0.25);
+        } else if (shape === "rocket") {
+          ctx.moveTo(cx, cy - size * 1.25);
+          ctx.lineTo(cx + size * 0.72, cy - size * 0.15);
+          ctx.lineTo(cx + size * 0.45, cy + size * 1.1);
+          ctx.lineTo(cx, cy + size * 0.7);
+          ctx.lineTo(cx - size * 0.45, cy + size * 1.1);
+          ctx.lineTo(cx - size * 0.72, cy - size * 0.15);
+          ctx.closePath();
+        } else if (shape === "cloud") {
+          ctx.moveTo(cx - size * 1.1, cy + size * 0.28);
+          ctx.quadraticCurveTo(cx - size * 1.2, cy - size * 0.22, cx - size * 0.72, cy - size * 0.3);
+          ctx.quadraticCurveTo(cx - size * 0.58, cy - size * 0.98, cx + size * 0.05, cy - size * 0.85);
+          ctx.quadraticCurveTo(cx + size * 0.38, cy - size * 1.22, cx + size * 0.82, cy - size * 0.74);
+          ctx.quadraticCurveTo(cx + size * 1.25, cy - size * 0.72, cx + size * 1.12, cy - size * 0.06);
+          ctx.quadraticCurveTo(cx + size * 1.4, cy + size * 0.52, cx + size * 0.76, cy + size * 0.74);
+          ctx.lineTo(cx - size * 0.72, cy + size * 0.74);
+          ctx.quadraticCurveTo(cx - size * 1.22, cy + size * 0.78, cx - size * 1.1, cy + size * 0.28);
+        } else {
+          ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = Math.max(2, scale * 3);
+        ctx.stroke();
+
+        if (shape === "pear") {
+          ctx.beginPath();
+          ctx.moveTo(cx + size * 0.05, cy - size * 1.18);
+          ctx.lineTo(cx + size * 0.2, cy - size * 1.5);
+          ctx.strokeStyle = "rgba(74, 105, 48, 0.7)";
+          ctx.lineWidth = Math.max(2, scale * 2);
+          ctx.stroke();
+        } else if (shape === "rocket") {
+          ctx.beginPath();
+          ctx.arc(cx, cy - size * 0.18, size * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255,0.78)";
+          ctx.fill();
+        } else if (shape === "duck") {
+          ctx.beginPath();
+          ctx.moveTo(cx + size * 0.68, cy - size * 0.18);
+          ctx.lineTo(cx + size * 1.06, cy - size * 0.02);
+          ctx.lineTo(cx + size * 0.72, cy + size * 0.14);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(255,145,77,0.9)";
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function getDraggedPiece(pieceId) {
+        const challenge = app.currentChallenge;
+        if (!challenge || challenge.type !== "shadow-drag") {
+          return null;
+        }
+        return challenge.pieces.find((piece) => piece.id === pieceId) || null;
+      }
+
+      function findShadowSlotAt(point, challenge) {
+        if (!challenge || !challenge.shadowSlots) {
+          return null;
+        }
+        return challenge.shadowSlots.find((slot) => inside(point, slot.rect)) || null;
+      }
+
+      function isShadowSlotOccupied(challenge, slotIndex) {
+        return challenge.pieces.some((piece) => piece.slotIndex === slotIndex);
+      }
+
+      function matchedShadowCount(challenge) {
+        return challenge.pieces.filter((piece) => piece.slotIndex >= 0).length;
+      }
+
+      function makeVerticalGradient(x0, y0, x1, y1, colors) {
+        const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+        const step = 1 / Math.max(colors.length - 1, 1);
+        colors.forEach((color, index) => {
+          gradient.addColorStop(index * step, color);
+        });
+        return gradient;
+      }
+
+      function hashString(input) {
+        let hash = 2166136261;
+        for (let index = 0; index < input.length; index += 1) {
+          hash ^= input.charCodeAt(index);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      function createSeededRandom(seed) {
+        let current = seed || 1;
+        return () => {
+          current = Math.imul(current ^ (current >>> 15), 1 | current);
+          current ^= current + Math.imul(current ^ (current >>> 7), 61 | current);
+          return ((current ^ (current >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getCenteredCard(width, height) {
+        return {
+          x: (app.width - width) / 2,
+          y: (app.height - height) / 2,
+          w: width,
+          h: height
+        };
+      }
+
+      function roundedRect(target, x, y, w, h, r) {
+        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+          return;
+        }
+        const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+        target.beginPath();
+        target.moveTo(x + radius, y);
+        target.arcTo(x + w, y, x + w, y + h, radius);
+        target.arcTo(x + w, y + h, x, y + h, radius);
+        target.arcTo(x, y + h, x, y, radius);
+        target.arcTo(x, y, x + w, y, radius);
+        target.closePath();
+      }
+
+      function wrapText(text, x, y, maxWidth, lineHeight) {
+        const parts = String(text).split("");
+        let line = "";
+        let lineIndex = 0;
+        parts.forEach((char) => {
+          const test = line + char;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, y + lineIndex * lineHeight);
+            line = char;
+            lineIndex += 1;
+          } else {
+            line = test;
+          }
+        });
+        if (line) {
+          ctx.fillText(line, x, y + lineIndex * lineHeight);
+        }
+      }
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function clipText(text, maxWidth) {
+        const source = String(text || "");
+        if (ctx.measureText(source).width <= maxWidth) {
+          return source;
+        }
+        let output = source;
+        while (output.length > 1 && ctx.measureText(output + "…").width > maxWidth) {
+          output = output.slice(0, -1);
+        }
+        return output + "…";
+      }
+
+      function formatTime(ms) {
+        const totalSeconds = Math.max(0, Math.round(ms / 1000));
+        const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+        const seconds = String(totalSeconds % 60).padStart(2, "0");
+        return minutes + ":" + seconds;
+      }
+
+      function formatBestRecord() {
+        if (!app.best.bestTimeMs) {
+          return "暂无，等待第一次通关";
+        }
+        return formatTime(app.best.bestTimeMs) + " / " + app.best.bestErrors + " 次失误";
+      }
+
+      function handleFatal(error) {
+        console.error(error);
+        app.phase = "error";
+        app.errorDetail = error && error.message ? error.message : String(error);
+        app.message = ERROR_TEXT;
+        app.messageKind = "error";
+        captchaControls.classList.remove("is-visible");
+        errorOverlay.textContent = ERROR_TEXT;
+        errorOverlay.classList.add("is-visible");
+      }
+
+      if (window.location.search.includes("debug=1")) {
+        window.__humanCheckDebug = {
+          getState() {
+            return {
+              phase: app.phase,
+              currentIndex: app.currentIndex,
+              currentType: app.currentChallenge ? app.currentChallenge.type : null,
+              prompt: app.currentChallenge ? app.currentChallenge.prompt : null,
+              failures: app.currentChallenge ? app.currentChallenge.failures : null,
+              modalTitle: app.modal ? app.modal.title : null
+            };
+          },
+          startGame,
+          jumpTo(index) {
+            app.phase = "playing";
+            app.currentIndex = index;
+            setupCurrentChallenge();
+          },
+          fail(times) {
+            for (let index = 0; index < times; index += 1) {
+              registerFailure("调试注入失败。", "warn");
+            }
+            return this.getState();
+          },
+          closeModal
+        };
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

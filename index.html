@@ -1,0 +1,3605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>火柴人打羽毛球</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: #1a1a2e;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  }
+  #gameCanvas {
+    display: block;
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+  #uiLayer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #scoreBoard {
+    position: absolute;
+    top: 3%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #fff;
+    font-size: clamp(13px, 2.8vw, 18px);
+    font-weight: bold;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.45);
+    background: rgba(0,0,0,0.16);
+    padding: 4px 12px;
+    border-radius: 16px;
+    backdrop-filter: blur(2px);
+  }
+  #scoreBoard .player-name,
+  #scoreBoard .vs,
+  #scoreBoard .game-dots,
+  #scoreBoard .serve-indicator { display: none !important; }
+  #scoreBoard .score {
+    font-size: clamp(24px, 4vw, 34px);
+    min-width: 28px;
+    text-align: center;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  #scoreBoard > div {
+    min-width: auto !important;
+    text-align: center !important;
+  }
+  #scoreBoard .game-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+  }
+  #scoreBoard .game-dot.won { background: #ffd700; box-shadow: 0 0 6px #ffd700; }
+  #scoreBoard .serve-indicator {
+    font-size: 0.6em;
+    color: #ffd700;
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  #messageOverlay {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: rgba(0,0,0,0.85);
+    color: #fff;
+    padding: 24px 36px;
+    border-radius: 16px;
+    text-align: center;
+    font-size: clamp(16px, 4vw, 28px);
+    font-weight: bold;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+  }
+  #messageOverlay.show {
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+  }
+  #messageOverlay .subtitle { font-size: 0.6em; opacity: 0.7; margin-top: 8px; font-weight: normal; }
+  #messageOverlay button {
+    margin-top: 16px;
+    padding: 10px 32px;
+    font-size: 0.65em;
+    font-weight: bold;
+    border: none;
+    border-radius: 24px;
+    background: #ff6b6b;
+    color: #fff;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.15s, background 0.2s;
+  }
+  #messageOverlay button:active { transform: scale(0.95); background: #ee5a5a; }
+  #shotHint {
+    position: absolute;
+    bottom: 7%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.7);
+    font-size: clamp(12px, 2.8vw, 16px);
+    text-align: center;
+    transition: opacity 0.3s;
+    max-width: min(84vw, 460px);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.22);
+    backdrop-filter: blur(4px);
+  }
+  #controlBar {
+    position: absolute;
+    top: 5%;
+    right: 3%;
+    display: flex;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 11;
+  }
+  #controlBar button {
+    pointer-events: auto;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.45);
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    backdrop-filter: blur(4px);
+    cursor: pointer;
+    transition: transform 0.15s, background 0.2s;
+  }
+  #controlBar button:active { transform: scale(0.95); background: rgba(0,0,0,0.6); }
+  #touchGuide {
+    position: absolute;
+    inset: auto 0 2.2% 0;
+    display: none;
+    justify-content: space-between;
+    padding: 0 3.5%;
+    pointer-events: none;
+    z-index: 9;
+  }
+  #touchGuide .zone {
+    min-width: 18%;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.18);
+    color: rgba(255,255,255,0.68);
+    font-size: 11px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  @media (pointer: coarse) {
+    #scoreBoard {
+      top: 2.4%;
+      gap: 12px;
+      padding: 4px 10px;
+      background: rgba(0,0,0,0.14);
+    }
+    #controlBar {
+      top: 4%;
+      right: 3%;
+      gap: 12px;
+    }
+    #controlBar button {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      font-size: 20px;
+    }
+    #shotHint {
+      bottom: 16%;
+      font-size: clamp(12px, 2.6vw, 15px);
+    }
+    #touchGuide {
+      display: flex;
+    }
+    #touchGuide .zone {
+      min-width: 17%;
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+  }
+  #rotateHint {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 12, 24, 0.88);
+    color: #fff;
+    z-index: 20;
+    pointer-events: auto;
+    text-align: center;
+    padding: 24px;
+  }
+  #rotateHint.show { display: flex; }
+  #rotateHint .panel {
+    max-width: 320px;
+    padding: 24px 20px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+  }
+  #rotateHint .icon {
+    font-size: 40px;
+    margin-bottom: 10px;
+  }
+  #rotateHint .title {
+    font-size: 22px;
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+  #rotateHint .desc {
+    font-size: 14px;
+    line-height: 1.6;
+    opacity: 0.8;
+  }
+  #errorMsg {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff6b6b;
+    font-size: 18px;
+    text-align: center;
+    background: rgba(0,0,0,0.8);
+    padding: 20px 32px;
+    border-radius: 12px;
+    display: none;
+  }
+  #captchaOverlay {
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 10, 24, 0.9);
+    z-index: 30;
+    padding: 18px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.22s ease, visibility 0.22s ease;
+  }
+  #captchaOverlay.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  #captchaOverlay .captcha-shell {
+    width: min(100%, 460px);
+    height: min(92dvh, 860px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    overflow: hidden;
+    background: rgba(12, 18, 36, 0.98);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    transform: translateY(18px) scale(0.985);
+    transition: transform 0.22s ease;
+  }
+  #captchaOverlay.show .captcha-shell {
+    transform: translateY(0) scale(1);
+  }
+  #captchaOverlay .captcha-bar {
+    padding: 12px 16px;
+    color: #fff;
+    font-size: 14px;
+    text-align: center;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(8px);
+  }
+  #captchaOverlay .captcha-prehint {
+    display: none;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px 24px;
+    text-align: center;
+    color: #fff;
+    background: linear-gradient(180deg, rgba(10,16,33,0.96), rgba(14,22,42,0.98));
+  }
+  #captchaOverlay .captcha-prehint .icon {
+    font-size: 46px;
+  }
+  #captchaOverlay .captcha-prehint .title {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  #captchaOverlay .captcha-prehint .desc {
+    max-width: 320px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: rgba(255,255,255,0.78);
+  }
+  #captchaOverlay .captcha-intro {
+    display: none;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    padding: 30px 24px;
+    text-align: center;
+    color: #fff;
+    background:
+      radial-gradient(circle at top, rgba(83,162,255,0.18), transparent 42%),
+      linear-gradient(180deg, rgba(10,16,33,0.98), rgba(14,22,42,0.99));
+  }
+  #captchaOverlay .captcha-intro .icon {
+    font-size: 44px;
+  }
+  #captchaOverlay .captcha-intro .title {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  #captchaOverlay .captcha-intro .desc {
+    max-width: 340px;
+    font-size: 15px;
+    line-height: 1.75;
+    color: rgba(255,255,255,0.82);
+  }
+  #captchaOverlay .captcha-intro .tips {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(100%, 340px);
+  }
+  #captchaOverlay .captcha-intro .tip {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.1);
+    font-size: 14px;
+    color: rgba(255,255,255,0.9);
+  }
+  #captchaOverlay .captcha-intro button {
+    margin-top: 6px;
+    padding: 12px 22px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #4d8dff, #6d5dff);
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(77, 141, 255, 0.28);
+  }
+  #captchaOverlay.show-intro .captcha-intro {
+    display: flex;
+  }
+  #captchaOverlay.show-intro iframe {
+    display: none;
+  }
+  #captchaOverlay.await-portrait .captcha-prehint {
+    display: flex;
+  }
+  #captchaOverlay.await-portrait .captcha-intro {
+    display: none;
+  }
+  #captchaOverlay.await-portrait iframe {
+    display: none;
+  }
+  #captchaOverlay iframe {
+    width: 100%;
+    flex: 1;
+    border: 0;
+    background: #0a1021;
+  }
+  @media (max-width: 520px) {
+    #captchaOverlay {
+      padding: 0;
+    }
+    #captchaOverlay .captcha-shell {
+      width: 100%;
+      height: 100dvh;
+      border-radius: 0;
+      border: none;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="uiLayer">
+  <div id="scoreBoard">
+    <div>
+      <div class="player-name">👤 你</div>
+      <div class="score" id="scorePlayer">0</div>
+      <div class="serve-indicator" id="servePlayer" style="display:none">🏸 发球</div>
+    </div>
+    <div style="text-align:center">
+      <div class="vs">VS</div>
+      <div class="game-dots" id="gameDots">
+        <span class="game-dot"></span><span class="game-dot"></span><span class="game-dot"></span>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="player-name">🤖 对手</div>
+      <div class="score" id="scoreOpponent">0</div>
+      <div class="serve-indicator" id="serveOpponent" style="display:none">🏸 发球</div>
+    </div>
+  </div>
+  <div id="messageOverlay"></div>
+  <div id="shotHint">🕹️ 摇杆移动 · 单击击球 · 双击扣杀</div>
+  <div id="controlBar">
+    <button id="soundBtn" aria-label="音效">🔊</button>
+    <button id="pauseBtn" aria-label="暂停">⏸</button>
+  </div>
+  <div id="touchGuide">
+    <div class="zone">左侧移动区</div>
+    <div class="zone">右侧击球区</div>
+  </div>
+  <div id="rotateHint">
+    <div class="panel">
+      <div class="icon">📱↻</div>
+      <div class="title">请横屏游玩</div>
+      <div class="desc">本游戏已改为固定横屏布局。将设备旋转为横向后，操作和视野会更舒适。</div>
+    </div>
+  </div>
+</div>
+<div id="errorMsg">哎呀，出错了，请重启试试吧~</div>
+<div id="captchaOverlay" aria-hidden="true">
+  <div class="captcha-shell">
+    <div class="captcha-bar" id="captchaTitle">🤖 对手得分，先完成人机验证再继续</div>
+    <div class="captcha-prehint" id="captchaPreHint">
+      <div class="icon">📱↻</div>
+      <div class="title">请切换为竖屏</div>
+      <div class="desc">手机端在人机验证前请先切换到竖屏，切换完成后会自动进入验证。</div>
+    </div>
+    <div class="captcha-intro" id="captchaIntro">
+      <div class="icon">🤖</div>
+      <div class="title">即将开始人机验证</div>
+      <div class="desc">由于对手刚刚得分，接下来需要先完成人机验证。请在 5 秒内做出正确反应并提交，完成后才会返回比赛。</div>
+      <div class="tips">
+        <div class="tip">限时 5 秒，超时会触发惩罚弹窗</div>
+        <div class="tip">点错两次也会直接触发弹窗</div>
+      </div>
+      <button id="captchaIntroBtn" type="button">知道了，开始验证</button>
+    </div>
+    <iframe id="captchaFrame" title="人机验证"></iframe>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ==================== 错误处理包装 ====================
+  try {
+
+  // ==================== 常量与配置（左右对战布局） ====================
+  // 布局说明：球员=左，对手=右，网=竖线居中，地面=底部，向上=跳跃
+  const PORTRAIT_CONFIG = {
+    VW: 400,
+    VH: 720,
+    GROUND_Y: 600,
+    NET_X: 200,
+    NET_TOP: 510,              // 网顶（网高90，容易过网）
+    NET_BOTTOM: 600,
+    COURT_LEFT: 30,
+    COURT_RIGHT: 370,
+    COURT_TOP: 50,
+    PLAYER_X: 80,
+    PLAYER_Y_GROUND: 600,
+    OPPONENT_X: 320,
+    OPPONENT_Y_GROUND: 600,
+    PLAYER_MIN_X: 35,
+    PLAYER_MAX_X: 185,
+    OPPONENT_MIN_X: 215,
+    OPPONENT_MAX_X: 365,
+    JUMP_MIN_Y: 250,
+  };
+
+  const LANDSCAPE_CONFIG = {
+    VW: 720,
+    VH: 400,
+    GROUND_Y: 340,
+    NET_X: 360,
+    NET_TOP: 280,              // 网高60
+    NET_BOTTOM: 340,
+    COURT_LEFT: 40,
+    COURT_RIGHT: 680,
+    COURT_TOP: 40,
+    PLAYER_X: 110,
+    PLAYER_Y_GROUND: 340,
+    OPPONENT_X: 610,
+    OPPONENT_Y_GROUND: 340,
+    PLAYER_MIN_X: 50,
+    PLAYER_MAX_X: 345,
+    OPPONENT_MIN_X: 375,
+    OPPONENT_MAX_X: 670,
+    JUMP_MIN_Y: 140,
+  };
+
+  let CONFIG = Object.assign({
+    // 比赛规则
+    POINTS_TO_WIN: 7,
+    MAX_GAMES: 1,
+    SERVES_PER_TURN: 2,
+    MIN_LEAD: 1,
+    MAX_POINTS: 7,
+
+    // 物理（降低重力 → 球飘更久）
+    GRAVITY: 360,
+    DRAG: 2.2,
+    BOUNCE: 0.25,
+    MAX_SPEED: 950,
+
+    // 击球
+    NORMAL_SPEED: 620,
+    SMASH_SPEED: 900,
+    DROP_SPEED: 340,
+    SERVE_BASE_SPEED: 760,
+    SERVE_NET_CLEARANCE: 14,
+    SERVE_RECEIVER_NEAR_MARGIN: 18,
+    SERVE_RECEIVER_FAR_MARGIN: 26,
+
+    // 球员
+    PLAYER_SPEED: 260,
+    AI_SPEED: 290,
+    HIT_RANGE_X: 52,
+    HIT_RANGE_Y: 44,
+    STICKMAN_SCALE: 1.0,
+
+    // AI（强化）
+    AI_REACTION_TIME: 0.04,
+    AI_ERROR_RATE: 0.04,
+    AI_AGGRESSION: 0.55,
+    AI_HIT_CHANCE: 0.7,
+  }, PORTRAIT_CONFIG);
+
+  const SHOT_TYPES = { NORMAL: 'normal', SMASH: 'smash', DROP: 'drop' };
+
+  // 难度预设
+  const DIFFICULTY = {
+    rookie: { name: '新手',   AI_SPEED: 120, AI_REACTION: 0.22, AI_ERROR: 0.42, AI_AGGRO: 0.04, AI_HIT_CHANCE: 0.22 },
+    easy:   { name: '简单',   AI_SPEED: 200, AI_REACTION: 0.10, AI_ERROR: 0.15, AI_AGGRO: 0.25, AI_HIT_CHANCE: 0.50 },
+    medium: { name: '中等',   AI_SPEED: 280, AI_REACTION: 0.05, AI_ERROR: 0.05, AI_AGGRO: 0.55, AI_HIT_CHANCE: 0.78 },
+    hard:   { name: '困难',   AI_SPEED: 390, AI_REACTION: 0.012, AI_ERROR: 0.008, AI_AGGRO: 0.9, AI_HIT_CHANCE: 0.985 },
+    nightmare: { name: '噩梦', AI_SPEED: 470, AI_REACTION: 0.002, AI_ERROR: 0.0008, AI_AGGRO: 0.995, AI_HIT_CHANCE: 0.9995 },
+  };
+  const TUTORIAL_STEPS = [
+    {
+      title: '欢迎来到新手教程',
+      body: '先熟悉羽毛球的操作和规则，完成教程后才会进入正式比赛。',
+      tips: ['目标：先到 7 分直接获胜', '你在左边，机器人在右边']
+    },
+    {
+      title: '先学会移动和跳跃',
+      body: '手机端左侧按下就是摇杆移动，往上推可以起跳。电脑端用 A / D 左右移动，W 跳跃。',
+      tips: ['手机：左侧按下即移动', '电脑：A/D 移动，W 跳跃']
+    },
+    {
+      title: '再学会击球',
+      body: '右半区单击是正常击球，双击是扣杀。电脑端 J 正常击球，空格扣杀，K 吊球。',
+      tips: ['手机：右侧单击普通，双击扣杀', '电脑：J 普通，K 吊球，空格扣杀']
+    },
+    {
+      title: '比赛中还要注意',
+      body: '对手得分后会弹出人机验证。手机打比赛建议横屏，做人机验证前会提示切到竖屏。',
+      tips: ['完成本页后解锁正式比赛', '按任意键或轻触屏幕继续']
+    }
+  ];
+
+  // ==================== 工具函数 ====================
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function dist(a, b, c, d) { const dx = a - c; const dy = b - d; return Math.sqrt(dx * dx + dy * dy); }
+  function rand(min, max) { return min + Math.random() * (max - min); }
+  function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+  function wrapText(ctx, text, centerX, startY, maxWidth, lineHeight) {
+    const chars = Array.from(String(text || ''));
+    const lines = [];
+    let current = '';
+    for (const ch of chars) {
+      const next = current + ch;
+      if (current && ctx.measureText(next).width > maxWidth) {
+        lines.push(current);
+        current = ch;
+      } else {
+        current = next;
+      }
+    }
+    if (current) lines.push(current);
+    lines.forEach((line, i) => ctx.fillText(line, centerX, startY + i * lineHeight));
+  }
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  // ==================== 音效引擎 (Web Audio API) ====================
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      try {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch(e) {
+        this.enabled = false;
+      }
+    }
+
+    resume() {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    setEnabled(on) {
+      if (!this.ctx) { this.enabled = false; return; }
+      this.enabled = !!on;
+    }
+
+    playTone(freq, duration, type, vol, glideTo) {
+      if (!this.enabled || !this.ctx) return;
+      try {
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        if (glideTo) osc.frequency.linearRampToValueAtTime(glideTo, t + duration);
+        gain.gain.setValueAtTime(vol || 0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration);
+      } catch(e) { /* 静默处理 */ }
+    }
+
+    hitNormal() { this.playTone(320, 0.12, 'triangle', 0.2, 520); }
+    hitSmash() {
+      this.playTone(180, 0.18, 'sawtooth', 0.25, 80);
+      this.playTone(60, 0.1, 'square', 0.15);
+    }
+    hitDrop() { this.playTone(500, 0.08, 'sine', 0.1, 700); }
+    score() { this.playTone(660, 0.15, 'triangle', 0.2); this.playTone(880, 0.2, 'sine', 0.18); }
+    lose() { this.playTone(200, 0.3, 'triangle', 0.15, 100); }
+    win() {
+      this.playTone(523, 0.15, 'triangle', 0.2);
+      setTimeout(() => this.playTone(659, 0.15, 'triangle', 0.2), 150);
+      setTimeout(() => this.playTone(784, 0.3, 'sine', 0.22), 300);
+    }
+    serve() { this.playTone(440, 0.1, 'sine', 0.1, 660); }
+    bounce() { this.playTone(150, 0.06, 'triangle', 0.08); }
+    net() { this.playTone(90, 0.2, 'triangle', 0.1); }
+  }
+
+  // ==================== 粒子系统 ====================
+  class Particle {
+    constructor(x, y, vx, vy, life, color, size) {
+      this.x = x; this.y = y;
+      this.vx = vx; this.vy = vy;
+      this.life = life; this.maxLife = life;
+      this.color = color;
+      this.size = size || 3;
+    }
+    update(dt) {
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.vy += 300 * dt;
+      this.life -= dt;
+    }
+    get alpha() { return Math.max(0, this.life / this.maxLife); }
+    get alive() { return this.life > 0; }
+  }
+
+  class ParticleSystem {
+    constructor() { this.particles = []; }
+    emit(x, y, count, color, power, life) {
+      for (let i = 0; i < count; i++) {
+        const angle = rand(0, Math.PI * 2);
+        const speed = rand(power * 0.3, power);
+        this.particles.push(new Particle(
+          x, y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed - rand(0, power * 0.5),
+          life || rand(0.3, 0.8),
+          color || '#ffd700',
+          rand(1.5, 4.5)
+        ));
+      }
+    }
+    update(dt) {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        this.particles[i].update(dt);
+        if (!this.particles[i].alive) this.particles.splice(i, 1);
+      }
+    }
+    render(ctx) {
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    clear() { this.particles = []; }
+  }
+
+  // ==================== 火柴人渲染器 ====================
+  class Stickman {
+    constructor(x, y, isPlayer) {
+      this.x = x;
+      this.y = y;
+      this.targetX = x;
+      this.targetY = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.isPlayer = isPlayer;
+      this.state = 'idle'; // idle | run | jump | hit | celebrate | sad
+      this.facingRight = true;
+      this.animTime = Math.random() * Math.PI * 2;
+      this.hitProgress = 0;
+      this.hitType = SHOT_TYPES.NORMAL;
+      this.racketHand = 'right';
+      this.scale = CONFIG.STICKMAN_SCALE;
+      this.bodyColor = isPlayer ? '#4da6ff' : '#ff6b6b';
+      this.skinColor = '#ffe0bd';
+      this.outlineColor = '#333';
+      // 跳跃物理
+      this.jumpVy = 0;
+      this.onGround = true;
+      this.groundY = isPlayer ? CONFIG.PLAYER_Y_GROUND : CONFIG.OPPONENT_Y_GROUND;
+    }
+
+    jump(force) {
+      if (!this.onGround) return;
+      this.jumpVy = -(force || 500);
+      this.onGround = false;
+      this.state = 'jump';
+    }
+
+    updatePhysics(dt) {
+      // 跳跃重力
+      if (!this.onGround) {
+        this.jumpVy += CONFIG.GRAVITY * dt;
+        this.y += this.jumpVy * dt;
+        const netH = Math.max(1, CONFIG.GROUND_Y - CONFIG.NET_TOP);
+        const maxJumpH = netH * 1.5;
+        const minY = this.groundY - maxJumpH;
+        if (this.y < minY) {
+          this.y = minY;
+          if (this.jumpVy < 0) this.jumpVy = 0;
+        }
+        this.groundY = this.isPlayer ? CONFIG.PLAYER_Y_GROUND : CONFIG.OPPONENT_Y_GROUND;
+        if (this.y >= this.groundY) {
+          this.y = this.groundY;
+          this.jumpVy = 0;
+          this.onGround = true;
+          if (this.state === 'jump') this.state = 'idle';
+        }
+      }
+    }
+
+    get headX() { return this.x; }
+    get headY() { return this.y - 58 * this.scale; }
+    get neckX() { return this.x; }
+    get neckY() { return this.y - 42 * this.scale; }
+    get shoulderX() { return this.x; }
+    get shoulderY() { return this.y - 40 * this.scale; }
+    get hipX() { return this.x; }
+    get hipY() { return this.y - 14 * this.scale; }
+    get feetY() { return this.y; }
+
+    // 纯2D：只左右移动，Y由跳跃物理控制
+    moveToX(tx, speed, dt) {
+      this.targetX = clamp(tx, this.isPlayer ? CONFIG.PLAYER_MIN_X : CONFIG.OPPONENT_MIN_X,
+        this.isPlayer ? CONFIG.PLAYER_MAX_X : CONFIG.OPPONENT_MAX_X);
+      const dx = this.targetX - this.x;
+      if (Math.abs(dx) < 2) { this.x = this.targetX; this.vx = 0; }
+      else {
+        const maxMove = speed * dt;
+        if (Math.abs(dx) <= maxMove) { this.x = this.targetX; }
+        else { this.x += Math.sign(dx) * maxMove; }
+        this.vx = Math.sign(dx) * speed;
+      }
+      if (Math.abs(dx) > 5) this.facingRight = dx > 0;
+      if (Math.abs(dx) > 3 && this.onGround) { this.state = 'run'; }
+      else if (this.state === 'run' && this.onGround) { this.state = 'idle'; }
+    }
+
+    update(dt) {
+      this.animTime += dt;
+      this.updatePhysics(dt);
+      if (this.state === 'hit') {
+        this.hitProgress = Math.min(1, this.hitProgress + dt * 4.2);
+        if (this.hitProgress >= 1) {
+          this.state = this.onGround ? 'idle' : 'jump';
+          this.hitProgress = 0;
+        }
+      }
+    }
+
+    setHit(type) {
+      this.state = 'hit';
+      this.hitProgress = 0;
+      this.hitType = type;
+    }
+
+    getHitPosition() {
+      const s = this.scale;
+      const dir = this.facingRight ? 1 : -1;
+      // 再加长一些，让击球点更贴近实际拍面前端
+      return {
+        x: this.x + dir * 43 * s,
+        y: this.y - 52 * s
+      };
+    }
+
+    render(ctx) {
+      const s = this.scale;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      const bobble = this.state === 'idle' ? Math.sin(this.animTime * 3) * 1.5 * s : 0;
+      const runCycle = Math.sin(this.animTime * 10);
+      const dir = this.facingRight ? 1 : -1;
+
+      // --- 腿部 ---
+      ctx.strokeStyle = this.outlineColor;
+      ctx.lineWidth = 3.5 * s;
+      ctx.lineCap = 'round';
+
+      if (this.state === 'run') {
+        // 跑步腿动画
+        const legSwing = runCycle * 22 * s;
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(-6 * s, -14 * s - legSwing * 0.5);
+        ctx.lineTo(-6 * s + legSwing * 0.3, 0 + bobble);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(6 * s, -14 * s + legSwing * 0.5);
+        ctx.lineTo(6 * s - legSwing * 0.3, 0 + bobble);
+        ctx.stroke();
+      } else if (this.state === 'jump') {
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(-5 * s, -2 * s);
+        ctx.lineTo(-4 * s, 0 + bobble);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(5 * s, -2 * s);
+        ctx.lineTo(4 * s, 0 + bobble);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(-7 * s, 0 + bobble);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -14 * s);
+        ctx.lineTo(7 * s, 0 + bobble);
+        ctx.stroke();
+      }
+
+      // --- 身体 ---
+      ctx.beginPath();
+      ctx.moveTo(0, -40 * s);
+      ctx.lineTo(0, -14 * s);
+      ctx.strokeStyle = this.bodyColor;
+      ctx.lineWidth = 5 * s;
+      ctx.stroke();
+
+      // --- 手臂（含球拍）+ 挥拍动画 ---
+      ctx.lineWidth = 3.2 * s;
+
+      let armAngle1, forearmAngle, racketExtra;
+      const t = this.state === 'hit' ? this.hitProgress : 0;
+
+      if (this.state === 'hit') {
+        // 三阶段挥拍：引拍(0~0.35) → 击球(0.35~0.55) → 收拍(0.55~1)
+        const phase1 = Math.min(t / 0.35, 1);           // 引拍进度
+        const phase2 = clamp((t - 0.35) / 0.2, 0, 1);    // 击球进度
+        const phase3 = clamp((t - 0.55) / 0.45, 0, 1);   // 收拍进度
+
+        // 缓动函数
+        const easeOut = (x) => 1 - (1 - x) * (1 - x);
+        const easeIn = (x) => x * x;
+
+        if (this.hitType === SHOT_TYPES.SMASH) {
+          // 扣杀：极限引拍 → 暴力下压
+          const backswing = easeOut(phase1) * 3.5;                    // 更深地引到身后
+          const strike = easeIn(phase2) * (-3.5 - 3.5);               // 更猛烈地前甩
+          armAngle1 = (backswing + (phase2 > 0 ? strike : 0) + phase3 * 0.8) * dir;
+          forearmAngle = (easeOut(phase1) * 1.0 + (phase2 > 0 ? easeIn(phase2) * 2.6 : 0) - phase3 * 0.55) * dir;
+          racketExtra = (phase1 < 1 ? easeOut(phase1) * 0.9 : (phase3 > 0 ? -1.5 - phase3 * 0.8 : -1.5)) * dir;
+        } else if (this.hitType === SHOT_TYPES.DROP) {
+          // 吊球：小幅引拍 → 手腕轻抖
+          armAngle1 = (easeOut(phase1) * 1.3 + (phase2 > 0 ? easeIn(phase2) * (-1.3 - 1.3) : 0) - phase3 * 0.25) * dir;
+          forearmAngle = (easeOut(phase1) * 0.55 + (phase2 > 0 ? easeIn(phase2) * 1.45 : 0) + phase3 * 0.15) * dir;
+          racketExtra = (phase1 < 1 ? easeOut(phase1) * 0.45 : 0.25 + phase3 * 0.2) * dir;
+        } else {
+          // 正常击球（抛物线）：大幅引拍 → 全力前挥
+          armAngle1 = (easeOut(phase1) * 2.7 + (phase2 > 0 ? easeIn(phase2) * (-2.7 - 2.7) : 0) + phase3 * 0.65) * dir;
+          forearmAngle = (easeOut(phase1) * 0.9 + (phase2 > 0 ? easeIn(phase2) * 2.1 : 0) - phase3 * 0.4) * dir;
+          racketExtra = (phase1 < 1 ? easeOut(phase1) * 0.7 : (phase3 > 0 ? -1.0 - phase3 * 0.65 : -1.0)) * dir;
+        }
+      } else if (this.state === 'run') {
+        armAngle1 = (0.2 + runCycle * 0.5) * dir;
+        forearmAngle = (-0.4 - runCycle * 0.3) * dir;
+        racketExtra = 0.4 * dir;
+      } else {
+        armAngle1 = 0.3 * dir;
+        forearmAngle = -0.2 * dir;
+        racketExtra = 0.4 * dir;
+      }
+
+      const shoulderX = 0;
+      const shoulderY = -38 * s;
+      const elbowX = shoulderX + Math.cos(armAngle1) * 13 * s;
+      const elbowY = shoulderY + Math.sin(armAngle1) * 13 * s;
+      const handX = elbowX + Math.cos(armAngle1 + forearmAngle) * 13 * s;
+      const handY = elbowY + Math.sin(armAngle1 + forearmAngle) * 13 * s;
+
+      // 画持拍手臂
+      ctx.strokeStyle = this.skinColor;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY);
+      ctx.lineTo(elbowX, elbowY);
+      ctx.lineTo(handX, handY);
+      ctx.stroke();
+
+      // ---- 羽毛球拍（进一步加长） ----
+      const racketAngle = armAngle1 + forearmAngle + (racketExtra || 0.4 * dir);
+      const cosA = Math.cos(racketAngle);
+      const sinA = Math.sin(racketAngle);
+
+      const gripBottomX = handX - cosA * 9 * s;
+      const gripBottomY = handY - sinA * 9 * s;
+      const gripTopX = handX + cosA * 4 * s;
+      const gripTopY = handY + sinA * 4 * s;
+      const shaftTopX = gripTopX + cosA * 15 * s;
+      const shaftTopY = gripTopY + sinA * 15 * s;
+      const racketHeadX = shaftTopX;
+      const racketHeadY = shaftTopY;
+
+      // 握柄（粗，深色）
+      ctx.strokeStyle = '#5a3a1a';
+      ctx.lineWidth = 5 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gripBottomX, gripBottomY);
+      ctx.lineTo(gripTopX, gripTopY);
+      ctx.stroke();
+      // 握柄缠绕纹
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 5 * s;
+      ctx.setLineDash([2 * s, 2.5 * s]);
+      ctx.beginPath();
+      ctx.moveTo(gripBottomX, gripBottomY);
+      ctx.lineTo(gripTopX, gripTopY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 拍杆（细，金属色）
+      ctx.strokeStyle = '#999';
+      ctx.lineWidth = 1.8 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gripTopX, gripTopY);
+      ctx.lineTo(shaftTopX, shaftTopY);
+      ctx.stroke();
+
+      // 拍面（椭圆框）
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#444';
+      ctx.lineWidth = 1.4 * s;
+      ctx.beginPath();
+      ctx.ellipse(racketHeadX, racketHeadY, 8.5 * s, 11 * s,
+        racketAngle + Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 拍弦
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.lineWidth = 0.5 * s;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(racketHeadX + i * 3 * s, racketHeadY - 8.2 * s);
+        ctx.lineTo(racketHeadX + i * 3 * s, racketHeadY + 8.2 * s);
+        ctx.stroke();
+      }
+      // 横弦
+      for (let j = -1; j <= 1; j++) {
+        ctx.beginPath();
+        ctx.moveTo(racketHeadX - 6.6 * s, racketHeadY + j * 3.5 * s);
+        ctx.lineTo(racketHeadX + 6.6 * s, racketHeadY + j * 3.5 * s);
+        ctx.stroke();
+      }
+
+      // 另一只手臂
+      const otherArmAngle = this.state === 'run' ? (-0.3 - runCycle * 0.5) * dir : -0.3 * dir;
+      const otherElbowX = shoulderX + Math.cos(otherArmAngle) * 11 * s;
+      const otherElbowY = shoulderY + Math.sin(otherArmAngle) * 11 * s;
+      const otherHandX = otherElbowX + Math.cos(otherArmAngle - 0.4) * 10 * s;
+      const otherHandY = otherElbowY + Math.sin(otherArmAngle - 0.4) * 10 * s;
+      ctx.strokeStyle = this.skinColor;
+      ctx.lineWidth = 3 * s;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY);
+      ctx.lineTo(otherElbowX, otherElbowY);
+      ctx.lineTo(otherHandX, otherHandY);
+      ctx.stroke();
+
+      // --- 头部 ---
+      const headCY = -58 * s + bobble;
+      ctx.fillStyle = this.skinColor;
+      ctx.strokeStyle = this.outlineColor;
+      ctx.lineWidth = 2.5 * s;
+      ctx.beginPath();
+      ctx.arc(0, headCY, 13 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 眼睛
+      const eyeX = 4 * s;
+      const eyeY = headCY - 2 * s;
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, 2.2 * s, 0, Math.PI * 2);
+      ctx.arc(-eyeX, eyeY, 2.2 * s, 0, Math.PI * 2);
+      ctx.fill();
+      // 高光
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(eyeX + 1 * s, eyeY - 1 * s, 0.9 * s, 0, Math.PI * 2);
+      ctx.arc(-eyeX + 1 * s, eyeY - 1 * s, 0.9 * s, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 微笑
+      ctx.strokeStyle = '#555';
+      ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.arc(0, headCY + 3 * s, 4 * s, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+
+      // 头发
+      ctx.fillStyle = this.isPlayer ? '#3a3a3a' : '#5a3030';
+      ctx.beginPath();
+      ctx.arc(0, headCY - 7 * s, 13 * s + 1, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // --- 庆祝/沮丧表情 ---
+      if (this.state === 'celebrate') {
+        const armUp = Math.sin(this.animTime * 6) * 8 * s;
+        ctx.strokeStyle = this.skinColor;
+        ctx.lineWidth = 2.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(-12 * s, -25 * s);
+        ctx.lineTo(-20 * s, -45 * s + armUp);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(12 * s, -25 * s);
+        ctx.lineTo(20 * s, -45 * s + armUp);
+        ctx.stroke();
+      } else if (this.state === 'sad') {
+        // 低头
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // ==================== 羽毛球 ====================
+  class Shuttlecock {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.prevX = x;
+      this.prevY = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.rotation = 0;
+      this.angularVel = 0;
+      this.active = false;
+      this.trail = [];
+      this.maxTrail = 8;
+    }
+
+    launch(vx, vy) {
+      this.prevX = this.x;
+      this.prevY = this.y;
+      this.vx = vx;
+      this.vy = vy;
+      this.active = true;
+      this.angularVel = vx * 0.02;
+    }
+
+    update(dt) {
+      if (!this.active) return;
+
+      // 羽毛球特有高阻力
+      const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+      if (speed > 0.1) {
+        const dragForce = CONFIG.DRAG * speed * dt;
+        const ratio = Math.max(0, (speed - dragForce) / speed);
+        this.vx *= ratio;
+        this.vy *= ratio;
+      }
+
+      // 重力
+      this.vy += CONFIG.GRAVITY * dt;
+
+      // 限速
+      const spd = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+      if (spd > CONFIG.MAX_SPEED) {
+        const ratio2 = CONFIG.MAX_SPEED / spd;
+        this.vx *= ratio2;
+        this.vy *= ratio2;
+      }
+
+      this.prevX = this.x;
+      this.prevY = this.y;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.rotation += this.angularVel * dt;
+
+      // 轨迹
+      this.trail.push({ x: this.x, y: this.y, life: 0.2 });
+      if (this.trail.length > this.maxTrail) this.trail.shift();
+      for (let i = this.trail.length - 1; i >= 0; i--) {
+        this.trail[i].life -= dt;
+        if (this.trail[i].life <= 0) this.trail.splice(i, 1);
+      }
+    }
+
+    render(ctx) {
+      if (!this.active) return;
+
+      // 轨迹
+      for (const t of this.trail) {
+        const alpha = t.life / 0.2;
+        ctx.fillStyle = `rgba(255,255,255,${alpha * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.rotation);
+
+      // 球托（软木）
+      ctx.fillStyle = '#f5f5f0';
+      ctx.strokeStyle = '#ccc';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 3, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 羽毛
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#ddd';
+      ctx.lineWidth = 0.8;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, -1);
+        ctx.quadraticCurveTo(i * 3, -10, i * 1.5, -16);
+        ctx.stroke();
+      }
+
+      // 羽毛裙边
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath();
+      ctx.moveTo(-4, -10);
+      ctx.quadraticCurveTo(0, -8, 4, -10);
+      ctx.quadraticCurveTo(0, -14, -4, -10);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    reset(x, y) {
+      this.x = x;
+      this.y = y;
+      this.prevX = x;
+      this.prevY = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.active = false;
+      this.trail = [];
+    }
+  }
+
+  // ==================== 球场渲染（左右对战） ====================
+  class Court {
+    render(ctx, vw, vh) {
+      const G = CONFIG.GROUND_Y;
+      const NT = CONFIG.NET_TOP;
+      const NX = CONFIG.NET_X;
+      const CL = CONFIG.COURT_LEFT;
+      const CR = CONFIG.COURT_RIGHT;
+      const CT = CONFIG.COURT_TOP;
+
+      // 天空渐变
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, vh);
+      skyGrad.addColorStop(0, '#7ec8e3');
+      skyGrad.addColorStop(0.7, '#c9e8f5');
+      skyGrad.addColorStop(1, '#d4e8c2');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // 远处观众
+      ctx.fillStyle = '#d8d8d8';
+      for (let i = 0; i < 10; i++) {
+        const bx = 10 + i * (vw - 20) / 10;
+        ctx.fillRect(bx, 15, 22, 28);
+        ctx.fillStyle = '#bbb';
+        ctx.beginPath();
+        ctx.arc(bx + 11, 12, 8, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#d8d8d8';
+      }
+
+      // 球场地面（左右两边统一）
+      const courtGrad = ctx.createLinearGradient(0, G - 40, 0, vh);
+      courtGrad.addColorStop(0, '#4a9c3f');
+      courtGrad.addColorStop(0.5, '#3d8035');
+      courtGrad.addColorStop(1, '#2e6a28');
+      ctx.fillStyle = courtGrad;
+      ctx.fillRect(CL, G, CR - CL, vh - G);
+
+      // 上半部（球场上空区域，浅绿）
+      ctx.fillStyle = '#5da851';
+      ctx.fillRect(CL, CT, CR - CL, G - CT);
+
+      // 球场外框
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(CL, CT, CR - CL, G - CT);
+
+      // 发球线（虚线）
+      const svcLeft = CL + (NX - CL) * 0.55;
+      const svcRight = NX + (CR - NX) * 0.45;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 10]);
+      ctx.beginPath();
+      ctx.moveTo(svcLeft, CT); ctx.lineTo(svcLeft, G);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(svcRight, CT); ctx.lineTo(svcRight, G);
+      ctx.stroke();
+
+      // 中线横虚线
+      ctx.beginPath();
+      ctx.moveTo(CL, (CT + G) / 2); ctx.lineTo(CR, (CT + G) / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // ---- 球网（竖立，从中部 COURT_TOP 直通地面） ----
+      const netThick = 5;
+      const postW = 3;
+
+      // 网柱（贯穿 COURT_TOP → GROUND_Y）
+      ctx.fillStyle = '#666';
+      ctx.fillRect(NX - netThick / 2 - postW, CT, postW, G - CT);
+      ctx.fillRect(NX + netThick / 2, CT, postW, G - CT);
+      // 网柱高光
+      ctx.fillStyle = '#999';
+      ctx.fillRect(NX - netThick / 2 - postW, CT, postW * 0.4, G - CT);
+      ctx.fillRect(NX + netThick / 2, CT, postW * 0.4, G - CT);
+
+      // 网面（NET_TOP → GROUND_Y，实际网高部分）
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.fillRect(NX - netThick / 2, NT, netThick, G - NT);
+
+      // 网眼纹理
+      ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+      ctx.lineWidth = 0.5;
+      const meshH = 8;
+      for (let my = NT; my < G; my += meshH) {
+        ctx.beginPath();
+        ctx.moveTo(NX - netThick / 2, my);
+        ctx.lineTo(NX + netThick / 2, my);
+        ctx.stroke();
+      }
+
+      // 网顶白线
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(NX - netThick / 2 - 2, NT);
+      ctx.lineTo(NX + netThick / 2 + 2, NT);
+      ctx.stroke();
+
+      // 网底部线
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(NX - netThick / 2 - 1, G);
+      ctx.lineTo(NX + netThick / 2 + 1, G);
+      ctx.stroke();
+    }
+  }
+
+  // ==================== 输入处理器 ====================
+  // 手机端：虚拟摇杆移动 + 单击正常击球 + 双击扣杀 + 长按吊球
+  // 电脑端：WASD 移动 + 鼠标左键单击正常击球 + 左键双击扣杀 + 右键吊球
+  class InputHandler {
+    constructor(canvas) {
+      this.canvas = canvas;
+
+      // ---- 摇杆 (touch) ----
+      this.joystickActive = false;
+      this.joystickTouchId = null;       // 跟踪是哪根手指
+      this.joystickBaseX = 0;            // 摇杆基准点（虚拟坐标）
+      this.joystickBaseY = 0;
+      this.joystickDX = 0;              // 当前偏移（归一化 -1~1）
+      this.joystickDY = 0;
+      this.isTouchLayout = 'ontouchstart' in window;
+      this.joystickRadius = this.isTouchLayout ? 54 : 42; // 手机上更大一点
+
+      // ---- 击球队列 ----
+      this.shotQueue = [];               // [{ type: 'normal' | 'smash' | 'drop', time: number }]
+
+      // ---- 双击检测：即时响应，双击升级 ----
+      this._lastTapTime = 0;             // 上一次点击时间
+      this._doubleWindow = 220;          // 双击窗口 (ms)
+      this._lastTapVPos = null;          // 最后一次点击虚拟坐标
+
+      // ---- 键盘 (desktop) ----
+      this.keys = {};                    // 当前按下的键
+      this._keyDirection = { x: 0, y: 0 }; // WASD 合成的方向
+
+      // ---- 右键 (desktop) ----
+      this._rightClickPending = false;
+
+      // ---- 绑定事件 ----
+      this._bindTouch();
+      this._bindMouse();
+      this._bindKeyboard();
+    }
+
+    // ========== 摇杆渲染 ==========
+    renderJoystick(ctx, virtualW, virtualH) {
+      if (!this.joystickActive) return;
+
+      const bx = this.joystickBaseX;
+      const by = this.joystickBaseY;
+      const r = this.joystickRadius;
+      const kx = bx + this.joystickDX * r * 0.7;
+      const ky = by + this.joystickDY * r * 0.7;
+
+      // 外圈
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 内圈（摇杆头）
+      const grad = ctx.createRadialGradient(kx, ky, 0, kx, ky, r * 0.45);
+      grad.addColorStop(0, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.2)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(kx, ky, r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ========== 获取移动方向 ==========
+    getMoveDir() {
+      if (this.joystickActive) {
+        return { x: this.joystickDX, y: this.joystickDY };
+      }
+      return { x: this._keyDirection.x, y: this._keyDirection.y };
+    }
+
+    // ========== 获取击球指令 ==========
+    consumeShot(maxAgeMs) {
+      this._cleanupExpiredShots(maxAgeMs);
+      const shot = this.shotQueue.shift();
+      return shot ? shot.type : null;
+    }
+
+    // 是否有待处理的击球
+    hasShot(maxAgeMs) {
+      this._cleanupExpiredShots(maxAgeMs);
+      return this.shotQueue.length > 0;
+    }
+
+    clearShots() {
+      this.shotQueue = [];
+    }
+
+    resetTransientState() {
+      this.clearShots();
+      this.joystickActive = false;
+      this.joystickTouchId = null;
+      this.joystickDX = 0;
+      this.joystickDY = 0;
+      this._lastTapTime = 0;
+      this._lastTapVPos = null;
+      this._rightClickPending = false;
+    }
+
+    _enqueueShot(type) {
+      this.shotQueue.push({ type, time: performance.now() });
+    }
+
+    _cleanupExpiredShots(maxAgeMs) {
+      if (!maxAgeMs) return;
+      const now = performance.now();
+      while (this.shotQueue.length > 0 && now - this.shotQueue[0].time > maxAgeMs) {
+        this.shotQueue.shift();
+      }
+    }
+
+    // ========== 摇杆坐标计算 ==========
+    _screenToVirtual(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const cssX = clientX - rect.left;
+      const cssY = clientY - rect.top;
+      // 映射到虚拟坐标
+      const vx = (cssX / rect.width) * CONFIG.VW;
+      const vy = (cssY / rect.height) * CONFIG.VH;
+      return { x: vx, y: vy };
+    }
+
+    // ========== Touch 事件 ==========
+    _bindTouch() {
+      this.canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const v = this._screenToVirtual(t.clientX, t.clientY);
+          const inJoystickZone = v.x < CONFIG.VW * 0.42;
+          // 仅左侧为移动区，摇杆基座跟随手指落点
+          if (inJoystickZone && this.joystickTouchId === null) {
+            this.joystickTouchId = t.identifier;
+            this.joystickActive = true;
+            this.joystickBaseX = v.x;
+            this.joystickBaseY = v.y;
+            this.joystickDX = 0;
+            this.joystickDY = 0;
+          } else {
+            // 右侧/上方触摸 → 检测击球
+            this._handleTap(v);
+          }
+        }
+      }, { passive: false });
+
+      this.canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.joystickTouchId) {
+            const v = this._screenToVirtual(t.clientX, t.clientY);
+            const dx = v.x - this.joystickBaseX;
+            const dy = v.y - this.joystickBaseY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const maxDist = this.joystickRadius;
+            if (dist > maxDist) {
+              this.joystickDX = dx / dist;
+              this.joystickDY = dy / dist;
+            } else if (dist > 3) {
+              this.joystickDX = dx / maxDist;
+              this.joystickDY = dy / maxDist;
+            } else {
+              this.joystickDX = 0;
+              this.joystickDY = 0;
+            }
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.joystickTouchId) {
+            this.joystickActive = false;
+            this.joystickTouchId = null;
+            this.joystickDX = 0;
+            this.joystickDY = 0;
+          }
+        }
+      };
+      this.canvas.addEventListener('touchend', endTouch);
+      this.canvas.addEventListener('touchcancel', endTouch);
+    }
+
+    // ========== 双击检测核心：即时响应 ==========
+    _handleTap(virtualPos) {
+      const now = performance.now();
+      this._lastTapVPos = virtualPos; // 记录位置供标题界面使用
+
+      if (now - this._lastTapTime < this._doubleWindow && this.shotQueue.length > 0) {
+        const lastIdx = this.shotQueue.length - 1;
+        if (this.shotQueue[lastIdx].type === SHOT_TYPES.NORMAL) {
+          this.shotQueue[lastIdx].type = SHOT_TYPES.SMASH;
+          this.shotQueue[lastIdx].time = now;
+        }
+        this._lastTapTime = 0;
+        return;
+      }
+
+      this._enqueueShot(SHOT_TYPES.NORMAL);
+      this._lastTapTime = now;
+    }
+
+    getLastTapVPos() { return this._lastTapVPos; }
+
+    // ========== Mouse 事件 (电脑端) ==========
+    _bindMouse() {
+      // 左键单击/双击
+      this.canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) { // 左键
+          const v = this._screenToVirtual(e.clientX, e.clientY);
+          this._handleTap(v);
+        }
+      });
+
+      // 右键 → 吊球
+      this.canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this._enqueueShot(SHOT_TYPES.DROP);
+      });
+    }
+
+    // ========== Keyboard 事件 (电脑端 WASD) ==========
+    _bindKeyboard() {
+      window.addEventListener('keydown', (e) => {
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+        const key = (e.key || '').toLowerCase();
+        const isGameplayKey =
+          key === 'a' || key === 'd' || key === 'w' || key === 's' ||
+          key === 'arrowleft' || key === 'arrowright' || key === 'arrowup' || key === 'arrowdown' ||
+          key === 'j' || key === 'k' || e.code === 'Space';
+        if (isGameplayKey) e.preventDefault();
+        this.keys[key] = true;
+        this._updateKeyDirection();
+        // 空格键 → 扣杀
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          this._enqueueShot(SHOT_TYPES.SMASH);
+        }
+        // J 键 → 正常击球
+        if (key === 'j') {
+          this._enqueueShot(SHOT_TYPES.NORMAL);
+        }
+        // K 键 → 吊球
+        if (key === 'k') {
+          this._enqueueShot(SHOT_TYPES.DROP);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+        const key = (e.key || '').toLowerCase();
+        const isGameplayKey =
+          key === 'a' || key === 'd' || key === 'w' || key === 's' ||
+          key === 'arrowleft' || key === 'arrowright' || key === 'arrowup' || key === 'arrowdown' ||
+          key === 'j' || key === 'k' || e.code === 'Space';
+        if (isGameplayKey) e.preventDefault();
+        this.keys[key] = false;
+        this._updateKeyDirection();
+      });
+
+      // 窗口失焦时清空按键
+      window.addEventListener('blur', () => {
+        this.keys = {};
+        this._keyDirection = { x: 0, y: 0 };
+      });
+    }
+
+    _updateKeyDirection() {
+      let x = 0, y = 0;
+      if (this.keys['a'] || this.keys['arrowleft']) x -= 1;
+      if (this.keys['d'] || this.keys['arrowright']) x += 1;
+      if (this.keys['w'] || this.keys['arrowup']) y -= 1;   // 上=向网前
+      if (this.keys['s'] || this.keys['arrowdown']) y += 1; // 下=向底线
+      // 归一化
+      const len = Math.sqrt(x * x + y * y);
+      if (len > 1) { x /= len; y /= len; }
+      this._keyDirection = { x, y };
+    }
+  }
+
+  // ==================== AI 控制器（强化版：预测轨迹 + 智能跑位） ====================
+  class AIController {
+    constructor() {
+      this.reactionTimer = 0;
+      this.decision = null;
+      this.targetX = CONFIG.OPPONENT_X;
+      this.targetY = CONFIG.OPPONENT_Y_GROUND;
+      this.shotType = SHOT_TYPES.NORMAL;
+      this.shouldHit = false;
+      this.shouldJump = false;
+      this._idleDriftTimer = 0;
+      this._idleTargetX = this.targetX;
+      this._predictedX = 0;
+      this._predictedY = CONFIG.OPPONENT_Y_GROUND - 46;
+      this._predictedTime = 0;
+      this._attemptLocked = false;
+      this._willAttemptHit = false;
+    }
+
+    update(ball, opponent, dt) {
+      if (!ball.active) {
+        this.shouldHit = false;
+        this._attemptLocked = false;
+        this._willAttemptHit = false;
+        return;
+      }
+
+      this.reactionTimer -= dt;
+      this._idleDriftTimer -= dt;
+      this.shouldJump = false;
+
+      const ballComingToAI = ball.vx > 0 && ball.x < CONFIG.NET_X;
+      const ballInAIHalf = ball.x > CONFIG.NET_X;
+
+      if (ballInAIHalf || ballComingToAI) {
+        if ((ballComingToAI || ballInAIHalf) && this.reactionTimer <= 0) {
+          this._predictLanding(ball);
+          this._makeDecision(ball);
+          this.reactionTimer = CONFIG.AI_REACTION_TIME + rand(0, 0.015);
+        }
+        // 预测拦截点后提前卡位，让 AI 更稳地站到最佳击球点
+        const interceptBias = this._predictedTime < 0.22 ? 0.2 : 0.32;
+        const gotoX = this._predictedX || ball.x;
+        this.targetX = lerp(this.targetX, clamp(gotoX, CONFIG.OPPONENT_MIN_X, CONFIG.OPPONENT_MAX_X), interceptBias);
+        // 预判到高点击球点时提前起跳，而不是等球飞到脸上
+        if (this._predictedY < CONFIG.OPPONENT_Y_GROUND - 78 || ball.y < CONFIG.OPPONENT_Y_GROUND - 90) {
+          this.shouldJump = true;
+        }
+      } else {
+        this.shouldHit = false;
+        this.shouldJump = false;
+        this._attemptLocked = false;
+        this._willAttemptHit = false;
+        if (this._idleDriftTimer <= 0) {
+          const r = Math.random();
+          if (r < 0.3) {
+            this._idleTargetX = rand(CONFIG.NET_X + 10, CONFIG.OPPONENT_MIN_X + 60);
+          } else if (r < 0.7) {
+            this._idleTargetX = rand(CONFIG.OPPONENT_MIN_X + 30, CONFIG.OPPONENT_MAX_X - 30);
+          } else {
+            this._idleTargetX = rand(CONFIG.OPPONENT_MIN_X + 10, CONFIG.OPPONENT_MAX_X - 10);
+          }
+          this._idleDriftTimer = rand(0.6, 1.5);
+        }
+        this.targetX = lerp(this.targetX, this._idleTargetX, 0.06);
+      }
+
+      // 击球判定
+      if (ballComingToAI || ballInAIHalf) {
+        const hitX = opponent.x - 34;
+        const hitY = opponent.y - 50;
+        const dx = Math.abs(ball.x - hitX);
+        const dy = Math.abs(ball.y - hitY);
+        const closeEnough = dx < CONFIG.HIT_RANGE_X + 10 && dy < CONFIG.HIT_RANGE_Y + 16;
+        const timingGood = this._predictedTime < 0.18 || (ball.vx > 0 && ball.x > opponent.x - 46);
+        const fallingIntoSwing = ball.vy > -220 || this._predictedY < CONFIG.OPPONENT_Y_GROUND - 88;
+        const readyWindow = closeEnough && timingGood && fallingIntoSwing;
+        if (readyWindow && !this._attemptLocked) {
+          this._attemptLocked = true;
+          this._willAttemptHit = Math.random() < CONFIG.AI_HIT_CHANCE;
+        }
+        if (!readyWindow && dx > CONFIG.HIT_RANGE_X + 28) {
+          this._attemptLocked = false;
+          this._willAttemptHit = false;
+        }
+        this.shouldHit = readyWindow && this._willAttemptHit;
+      } else {
+        this.shouldHit = false;
+        this._attemptLocked = false;
+        this._willAttemptHit = false;
+      }
+    }
+
+    // 预测球落点X坐标
+    _predictLanding(ball) {
+      if (ball.vx <= 0) return;
+      let px = ball.x;
+      let py = ball.y;
+      let pvx = ball.vx;
+      let pvy = ball.vy;
+      let bestX = clamp(ball.x, CONFIG.OPPONENT_MIN_X + 12, CONFIG.OPPONENT_MAX_X - 12);
+      let bestY = ball.y;
+      let bestT = 0.25;
+      let bestScore = Infinity;
+      const dt = 1 / 90;
+
+      for (let i = 1; i <= 90; i++) {
+        const speed = Math.sqrt(pvx * pvx + pvy * pvy);
+        if (speed > 0.1) {
+          const dragForce = CONFIG.DRAG * speed * dt;
+          const ratio = Math.max(0, (speed - dragForce) / speed);
+          pvx *= ratio;
+          pvy *= ratio;
+        }
+        pvy += CONFIG.GRAVITY * dt;
+        const spd = Math.sqrt(pvx * pvx + pvy * pvy);
+        if (spd > CONFIG.MAX_SPEED) {
+          const ratio2 = CONFIG.MAX_SPEED / spd;
+          pvx *= ratio2;
+          pvy *= ratio2;
+        }
+        px += pvx * dt;
+        py += pvy * dt;
+        const t = i * dt;
+        const inAIHalf = px >= CONFIG.NET_X - 8;
+        const inReachHeight = py > CONFIG.COURT_TOP + 18 && py < CONFIG.OPPONENT_Y_GROUND - 18;
+        if (inAIHalf && inReachHeight) {
+          const score = Math.abs(py - (CONFIG.OPPONENT_Y_GROUND - 62)) + t * 48;
+          if (score < bestScore) {
+            bestScore = score;
+            bestX = px;
+            bestY = py;
+            bestT = t;
+          }
+        }
+        if (py >= CONFIG.GROUND_Y - 1) break;
+      }
+
+      this._predictedX = clamp(bestX, CONFIG.OPPONENT_MIN_X + 12, CONFIG.OPPONENT_MAX_X - 12);
+      this._predictedY = bestY;
+      this._predictedTime = bestT;
+    }
+
+    _makeDecision(ball) {
+      if (Math.random() < CONFIG.AI_ERROR_RATE * 0.12) {
+        this.decision = { targetX: ball.x + rand(-10, 10) };
+        this.shotType = SHOT_TYPES.NORMAL;
+        return;
+      }
+      const roll = Math.random();
+      const agg = CONFIG.AI_AGGRESSION;
+      const ballHigh = ball.y < CONFIG.GROUND_Y - 120;
+
+      if (roll < agg && ballHigh) {
+        this.shotType = SHOT_TYPES.SMASH;
+        const corner = Math.random();
+        this.decision = { targetX: corner < 0.5 ? rand(CONFIG.PLAYER_MIN_X + 5, CONFIG.PLAYER_MIN_X + 40) : rand(CONFIG.PLAYER_MAX_X - 40, CONFIG.PLAYER_MAX_X - 5) };
+      } else if (roll < agg + 0.15) {
+        this.shotType = SHOT_TYPES.NORMAL;
+        const toLeft = Math.random() < 0.5;
+        this.decision = { targetX: toLeft ? rand(CONFIG.PLAYER_MIN_X + 5, CONFIG.PLAYER_MIN_X + 45) : rand(CONFIG.PLAYER_MAX_X - 45, CONFIG.PLAYER_MAX_X - 5) };
+      } else if (roll < agg + 0.3) {
+        this.shotType = SHOT_TYPES.DROP;
+        this.decision = { targetX: rand(CONFIG.PLAYER_MIN_X + 20, CONFIG.NET_X - 20) };
+      } else {
+        this.shotType = SHOT_TYPES.NORMAL;
+        this.decision = { targetX: rand(CONFIG.PLAYER_MIN_X + 30, CONFIG.PLAYER_MAX_X - 30) };
+      }
+    }
+
+    getHitInfo() { return { type: this.shotType, shouldHit: this.shouldHit }; }
+
+    reset() {
+      this.reactionTimer = 0;
+      this.decision = null;
+      this.shouldHit = false;
+      this.shouldJump = false;
+      this.targetX = CONFIG.OPPONENT_X;
+      this._idleDriftTimer = 0;
+      this._idleTargetX = this.targetX;
+      this._predictedX = 0;
+      this._predictedY = CONFIG.OPPONENT_Y_GROUND - 46;
+      this._predictedTime = 0;
+      this._attemptLocked = false;
+      this._willAttemptHit = false;
+    }
+  }
+
+  // ==================== 游戏主类 ====================
+  class Game {
+    constructor() {
+      this.canvas = document.getElementById('gameCanvas');
+      this.canvas.tabIndex = 0;
+      this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
+      this.audio = new AudioEngine();
+      this.particles = new ParticleSystem();
+      this.court = new Court();
+      this.input = new InputHandler(this.canvas);
+      this.ai = new AIController();
+
+      // 难度
+      this.difficulty = 'medium';  // 默认中等
+      // 横竖屏
+      this.isLandscape = false;
+      // 缩放/偏移
+      this.scale = 1;
+      this.offsetX = 0;
+      this.offsetY = 0;
+
+      // 球员初始化（玩家=左，对手=右）
+      this.player = new Stickman(CONFIG.PLAYER_X, CONFIG.PLAYER_Y_GROUND, true);
+      this.opponent = new Stickman(CONFIG.OPPONENT_X, CONFIG.OPPONENT_Y_GROUND, false);
+
+      // 羽毛球
+      this.ball = new Shuttlecock(CONFIG.PLAYER_X + 30, CONFIG.PLAYER_Y_GROUND - 40);
+
+      // 游戏状态
+      this.state = 'title'; // tutorial | title | serve | rally | point | gameOver | matchOver | paused | captcha
+      this.stateTimer = 0;
+      this.playerScore = 0;
+      this.opponentScore = 0;
+      this.playerGames = 0;
+      this.opponentGames = 0;
+      this.serveCount = 0;      // 当前发球轮次的发球次数
+      this.isPlayerServing = true;
+      this.lastHitter = null;   // 'player' | 'opponent'
+      this.pointWinner = null;  // 'player' | 'opponent'
+      this.pointReason = '';
+      this._pendingNetFault = null;
+      this._opponentCaptchaPoints = 0;
+
+      // 性能
+      this.lastTime = 0;
+      this.rafId = null;
+
+      // 屏幕震动
+      this.shakeAmount = 0;
+      this.shakeDuration = 0;
+
+      // 视觉提示
+      this._playerInHitRange = false;
+
+      // 发球免检计时器
+      this._serveJustLaunched = false;
+      this._serveGraceTimer = 0;
+      this._playerHitCooldown = 0;
+      this._opponentHitCooldown = 0;
+
+      // 发球倒计时
+      this._serveCountdown = 0;  // >0 表示倒计时中
+
+      // UI元素
+      this.messageOverlay = document.getElementById('messageOverlay');
+      this.shotHint = document.getElementById('shotHint');
+      this.scoreBoard = document.getElementById('scoreBoard');
+      this.touchGuide = document.getElementById('touchGuide');
+      this.soundBtn = document.getElementById('soundBtn');
+      this.pauseBtn = document.getElementById('pauseBtn');
+      this.rotateHint = document.getElementById('rotateHint');
+      this.captchaOverlay = document.getElementById('captchaOverlay');
+      this.captchaFrame = document.getElementById('captchaFrame');
+      this.captchaTitle = document.getElementById('captchaTitle');
+      this.captchaPreHint = document.getElementById('captchaPreHint');
+      this.captchaIntro = document.getElementById('captchaIntro');
+      this.captchaIntroBtn = document.getElementById('captchaIntroBtn');
+      this._pausedPrevState = null;
+      this._captchaReturnState = null;
+      this._captchaActive = false;
+      this._captchaPendingLevel = 0;
+      this._captchaPendingLabel = '第一关';
+      this.tutorialDone = false;
+      this.rookieModeDone = false;
+      this.tutorialStep = 0;
+      this._prefs = { difficulty: 'hcr_difficulty', audio: 'hcr_audio', tutorial: 'hcr_tutorial_done', rookie: 'hcr_rookie_mode_done' };
+
+      this._loadPrefs();
+      this._syncSoundBtn();
+      this._syncShotHint();
+      this._syncHudVisibility();
+
+      this._bindEvents();
+      this._resize();
+    }
+
+    _bindEvents() {
+      window.addEventListener('resize', () => this._resize());
+      window.addEventListener('orientationchange', () => this._resize());
+      window.addEventListener('keydown', (e) => {
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+        const k = (e.key || '').toLowerCase();
+        if (this.state === 'tutorial' && !e.repeat) {
+          if (k === 'm') {
+            e.preventDefault();
+            this.toggleSound();
+            return;
+          }
+          if (k === 'escape' || k === 'p') return;
+          this._advanceTutorial();
+          return;
+        }
+        if (this.state === 'title' && !e.repeat) {
+          if (k === 'm') {
+            e.preventDefault();
+            this.toggleSound();
+            return;
+          }
+          if (k === 'escape' || k === 'p') return;
+          this._startMatch();
+          return;
+        }
+        if (k === 'escape' || k === 'p') {
+          e.preventDefault();
+          this.togglePause();
+        } else if (k === 'm') {
+          e.preventDefault();
+          this.toggleSound();
+        }
+      });
+      if (this.pauseBtn) this.pauseBtn.addEventListener('click', () => this.togglePause());
+      if (this.soundBtn) this.soundBtn.addEventListener('click', () => this.toggleSound());
+      // 首次交互时恢复音频上下文
+      const resumeAudio = () => {
+        this.audio.resume();
+        this._tryLockLandscape();
+        this._tryEnterFullscreen();
+        document.removeEventListener('touchstart', resumeAudio);
+        document.removeEventListener('mousedown', resumeAudio);
+        document.removeEventListener('keydown', resumeAudio);
+      };
+      document.addEventListener('touchstart', resumeAudio);
+      document.addEventListener('mousedown', resumeAudio);
+      document.addEventListener('keydown', resumeAudio);
+      window.addEventListener('message', (event) => this._handleCaptchaMessage(event));
+      if (this.captchaIntroBtn) {
+        this.captchaIntroBtn.addEventListener('click', () => this._beginCaptchaChallenge());
+      }
+    }
+
+    _focusGameInput() {
+      if (typeof window.focus === 'function') {
+        try { window.focus(); } catch (e) {}
+      }
+      if (this.canvas && typeof this.canvas.focus === 'function') {
+        try {
+          this.canvas.focus({ preventScroll: true });
+        } catch (e) {
+          try { this.canvas.focus(); } catch (err) {}
+        }
+      }
+    }
+
+    _resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const wasLandscape = this.isLandscape;
+
+      // 固定横屏布局，仅记录当前视口是否横向
+      this.isLandscape = w >= h;
+      Object.assign(CONFIG, LANDSCAPE_CONFIG);
+
+      // 直接铺满整个视口，移动端不再保留黑边
+      const cw = w;
+      const ch = h;
+
+      this.canvas.width = cw * dpr;
+      this.canvas.height = ch * dpr;
+      this.canvas.style.width = cw + 'px';
+      this.canvas.style.height = ch + 'px';
+
+      this.scale = cw / CONFIG.VW;
+      this.offsetX = (w - cw) / 2;
+      this.offsetY = (h - ch) / 2;
+      this._syncRotateHint();
+      if (this._captchaActive) {
+        this._syncCaptchaOrientationPrompt();
+      }
+
+      // 视口方向切换时重置球员位置
+      if (wasLandscape !== this.isLandscape && this.state !== 'title') {
+        this.player.x = this.player.targetX = CONFIG.PLAYER_X;
+        this.player.y = CONFIG.PLAYER_Y_GROUND;
+        this.opponent.x = this.opponent.targetX = CONFIG.OPPONENT_X;
+        this.opponent.y = CONFIG.OPPONENT_Y_GROUND;
+        if (!this.ball.active) {
+          this.ball.x = CONFIG.PLAYER_X + 30;
+          this.ball.y = CONFIG.PLAYER_Y_GROUND - 40;
+        }
+      }
+    }
+
+    _tryLockLandscape() {
+      const orientation = screen.orientation;
+      if (orientation && typeof orientation.lock === 'function') {
+        orientation.lock('landscape').catch(() => {});
+      }
+    }
+
+    _tryEnterFullscreen() {
+      const el = document.documentElement;
+      if (document.fullscreenElement) return;
+      if (el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      }
+    }
+
+    start() {
+      if (this.tutorialDone) {
+        this._showTitle();
+      } else {
+        this._showTutorial();
+      }
+      this.lastTime = performance.now();
+      this._loop(this.lastTime);
+    }
+
+    _isTouchDevice() {
+      return 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    }
+
+    _syncRotateHint() {
+      if (!this.rotateHint) return;
+      this.rotateHint.classList.toggle('show', !this.isLandscape && this.state !== 'captcha' && this.state !== 'title' && this.state !== 'tutorial');
+    }
+
+    _syncCaptchaOrientationPrompt() {
+      if (!this.captchaOverlay) return;
+      const shouldWaitForPortrait = this._isTouchDevice() && this.isLandscape;
+      this.captchaOverlay.classList.toggle('await-portrait', shouldWaitForPortrait);
+      if (this.captchaTitle) {
+        this.captchaTitle.textContent = shouldWaitForPortrait
+          ? '📱 请先切换为竖屏再开始人机验证'
+          : (this.captchaOverlay.classList.contains('show-intro')
+            ? '🤖 验证说明：5 秒内完成并提交'
+            : `🤖 对手得分，完成${this._captchaPendingLabel}人机验证后继续比赛`);
+      }
+    }
+
+    _loop(time) {
+      try {
+        const dt = Math.min((time - this.lastTime) / 1000, 0.05); // cap at 50ms
+        this.lastTime = time;
+
+        this._update(dt);
+        this._render();
+
+        this.rafId = requestAnimationFrame((t) => this._loop(t));
+      } catch (e) {
+        this._showError();
+        console.error('Game loop error:', e);
+      }
+    }
+
+    // ==================== 更新逻辑 ====================
+    _update(dt) {
+      if (this.state === 'paused') return;
+      this._playerHitCooldown = Math.max(0, this._playerHitCooldown - dt);
+      this._opponentHitCooldown = Math.max(0, this._opponentHitCooldown - dt);
+      // 更新震动
+      if (this.shakeDuration > 0) {
+        this.shakeDuration -= dt;
+        this.shakeAmount = lerp(this.shakeAmount, 0, dt * 8);
+      }
+
+      // 更新粒子
+      this.particles.update(dt);
+
+      // 更新动画
+      this.player.update(dt);
+      this.opponent.update(dt);
+
+      switch (this.state) {
+        case 'tutorial':
+          this._updateTutorial(dt);
+          break;
+        case 'title':
+          this._updateTitle(dt);
+          break;
+        case 'serve':
+          this._updateServe(dt);
+          break;
+        case 'rally':
+          this._updateRally(dt);
+          break;
+        case 'point':
+          this._updatePoint(dt);
+          break;
+        case 'gameOver':
+          this._updateGameOver(dt);
+          break;
+        case 'matchOver':
+          this._updateMatchOver(dt);
+          break;
+        case 'captcha':
+          break;
+      }
+    }
+
+    togglePause() {
+      if (this.state === 'title' || this.state === 'matchOver' || this.state === 'captcha') return;
+      if (this.state === 'paused') {
+        this.state = this._pausedPrevState || 'rally';
+        this._pausedPrevState = null;
+        this._hideMessage();
+        this.lastTime = performance.now();
+      } else {
+        this._pausedPrevState = this.state;
+        this.state = 'paused';
+        this._showPauseMessage();
+      }
+    }
+
+    returnToTitle() {
+      this._closeCaptchaChallenge(false);
+      if (this.input) this.input.resetTransientState();
+      this._pausedPrevState = null;
+      this.playerScore = 0;
+      this.opponentScore = 0;
+      this.playerGames = 0;
+      this.opponentGames = 0;
+      this.serveCount = 0;
+      this.isPlayerServing = true;
+      this.lastHitter = null;
+      this.pointWinner = null;
+      this.pointReason = '';
+      this._pendingNetFault = null;
+      this._opponentCaptchaPoints = 0;
+      this.player.x = this.player.targetX = CONFIG.PLAYER_X;
+      this.player.y = CONFIG.PLAYER_Y_GROUND;
+      this.player.state = 'idle';
+      this.player.onGround = true;
+      this.player.jumpVy = 0;
+      this.opponent.x = this.opponent.targetX = CONFIG.OPPONENT_X;
+      this.opponent.y = CONFIG.OPPONENT_Y_GROUND;
+      this.opponent.state = 'idle';
+      this.opponent.onGround = true;
+      this.opponent.jumpVy = 0;
+      this.ball.reset(CONFIG.PLAYER_X + 30, CONFIG.PLAYER_Y_GROUND - 40);
+      this.ai.reset();
+      this.particles.clear();
+      this._serveCountdown = 0;
+      this._serveJustLaunched = false;
+      this._serveGraceTimer = 0;
+      this._playerHitCooldown = 0;
+      this._opponentHitCooldown = 0;
+      this.state = 'title';
+      this.stateTimer = 0;
+      this._hideMessage();
+      this._updateScoreDisplay();
+      this._showTitle();
+      this.lastTime = performance.now();
+    }
+
+    toggleSound() {
+      const next = !this.audio.enabled;
+      this.audio.setEnabled(next);
+      try { localStorage.setItem(this._prefs.audio, this.audio.enabled ? '1' : '0'); } catch(e) {}
+      this._syncSoundBtn();
+    }
+
+    _syncSoundBtn() {
+      if (!this.soundBtn) return;
+      this.soundBtn.textContent = this.audio.enabled ? '🔊' : '🔇';
+      this.soundBtn.setAttribute('aria-label', this.audio.enabled ? '音效：开' : '音效：关');
+    }
+
+    _syncShotHint() {
+      if (!this.shotHint) return;
+      const isMobile = 'ontouchstart' in window;
+      this.shotHint.textContent = isMobile
+        ? '左侧按下即摇杆移动 · 右侧点按击球 · 双击扣杀'
+        : '⌨️ A/D 移动 · W 跳跃 · J 击球 · 空格扣杀 · K 吊球 · M 静音 · P 暂停';
+    }
+
+    _syncHudVisibility() {
+      const inTitle = this.state === 'title' || this.state === 'tutorial';
+      const inCaptcha = this.state === 'captcha';
+      if (this.scoreBoard) this.scoreBoard.style.display = inTitle ? 'none' : 'flex';
+      if (this.touchGuide) {
+        const isMobile = 'ontouchstart' in window;
+        this.touchGuide.style.display = !inTitle && !inCaptcha && isMobile ? 'flex' : 'none';
+      }
+    }
+
+    _loadPrefs() {
+      try {
+        const d = localStorage.getItem(this._prefs.difficulty);
+        if (DIFFICULTY[d]) this.difficulty = d;
+        const a = localStorage.getItem(this._prefs.audio);
+        if (a === '0') this.audio.setEnabled(false);
+        this.tutorialDone = localStorage.getItem(this._prefs.tutorial) === '1';
+        this.rookieModeDone = localStorage.getItem(this._prefs.rookie) === '1';
+        if (!this.rookieModeDone && this.difficulty !== 'rookie') {
+          this.difficulty = 'rookie';
+        }
+      } catch(e) {}
+    }
+
+    _saveTutorialDone() {
+      this.tutorialDone = true;
+      try { localStorage.setItem(this._prefs.tutorial, '1'); } catch(e) {}
+    }
+
+    _saveRookieModeDone() {
+      this.rookieModeDone = true;
+      try { localStorage.setItem(this._prefs.rookie, '1'); } catch(e) {}
+    }
+
+    _isDifficultyLocked(level) {
+      return !this.rookieModeDone && level !== 'rookie';
+    }
+
+    _showTutorial() {
+      this.state = 'tutorial';
+      this.stateTimer = 0;
+      this.tutorialStep = clamp(this.tutorialStep, 0, TUTORIAL_STEPS.length - 1);
+      this.shotHint.style.opacity = '0';
+      this._syncHudVisibility();
+    }
+
+    _advanceTutorial() {
+      if (this.tutorialStep < TUTORIAL_STEPS.length - 1) {
+        this.tutorialStep++;
+      } else {
+        this._saveTutorialDone();
+        this.tutorialStep = TUTORIAL_STEPS.length - 1;
+        if (this.input) this.input.resetTransientState();
+        this.state = 'title';
+        this._showTitle();
+        this.lastTime = performance.now();
+      }
+    }
+
+    _updateTutorial(dt) {
+      this.stateTimer -= dt;
+      if (!this.input.hasShot() && !this.input.joystickActive) return;
+      if (this.input.hasShot()) this.input.consumeShot();
+      if (this.input) this.input.resetTransientState();
+      this._advanceTutorial();
+    }
+
+    _updateTitle(dt) {
+      this.stateTimer -= dt;
+      if (!this.input.hasShot() && !this.input.joystickActive) return;
+
+      // 有点击 → 先检查是否在难度按钮上
+      if (this.input.hasShot()) {
+        const vp = this.input.getLastTapVPos();
+        this.input.consumeShot();
+
+        // 检查难度按钮
+        if (vp && this._diffButtons) {
+          for (const btn of this._diffButtons) {
+            if (vp.x >= btn.x && vp.x <= btn.x + btn.w &&
+                vp.y >= btn.y && vp.y <= btn.y + btn.h) {
+              if (this._isDifficultyLocked(btn.level)) {
+                return;
+              }
+              this.setDifficulty(btn.level);
+              return; // 仅切换难度，不开始游戏
+            }
+          }
+        }
+
+        // 检查开始按钮 或 任意位置 → 开始游戏
+        this._startMatch();
+        return;
+      }
+
+      // 摇杆触摸 → 开始游戏
+      if (this.input.joystickActive) {
+        this._startMatch();
+      }
+    }
+
+    _updateServe(dt) {
+      this.stateTimer -= dt;
+      const server = this.isPlayerServing ? this.player : this.opponent;
+
+      // 球放在发球者位置
+      if (!this.ball.active) {
+        this.ball.x = server.x + (this.isPlayerServing ? 25 : -25);
+        this.ball.y = server.y - 40;
+        this.ball.reset(this.ball.x, this.ball.y);
+      }
+
+      if (this._serveCountdown > 0) {
+        this._serveCountdown = Math.max(0, this._serveCountdown - dt);
+      }
+
+      if (this.isPlayerServing) {
+        // 玩家：摇杆左右移动，上推=跳跃
+        const moveDir = this.input.getMoveDir();
+        let px = this.player.x;
+        if (Math.abs(moveDir.x) > 0.05) px += moveDir.x * CONFIG.PLAYER_SPEED * 0.12;
+        px = clamp(px, CONFIG.PLAYER_MIN_X, CONFIG.PLAYER_MAX_X);
+        this.player.moveToX(px, CONFIG.PLAYER_SPEED, dt);
+        if (moveDir.y < -0.3) this.player.jump(520);
+
+        if (this._serveCountdown <= 0 && this.input.hasShot()) {
+          this._executeServe(this.input.consumeShot() || SHOT_TYPES.NORMAL);
+        }
+      } else {
+        // AI发球
+        this.opponent.moveToX(CONFIG.OPPONENT_X, CONFIG.AI_SPEED * 1.5, dt);
+        this.opponent.groundY = CONFIG.OPPONENT_Y_GROUND;
+        if (this.stateTimer <= 0) {
+          this._executeServe(Math.random() < 0.3 ? SHOT_TYPES.DROP : SHOT_TYPES.NORMAL);
+        }
+      }
+
+      if (this.isPlayerServing) {
+        this.shotHint.style.opacity = '1';
+        const isOpeningServe =
+          this.playerScore === 0 &&
+          this.opponentScore === 0 &&
+          this.playerGames === 0 &&
+          this.opponentGames === 0 &&
+          this.serveCount === 0;
+        this.shotHint.textContent = this._serveCountdown > 0
+          ? '⏳ ' + Math.ceil(this._serveCountdown) + ' 秒后发球'
+          : (isOpeningServe ? '🎯 首次发球固定为挑球，放心发都能过网' : '👆 点击发球 · 双击扣杀');
+      }
+    }
+
+    _executeServe(shotType) {
+      const server = this.isPlayerServing ? this.player : this.opponent;
+      const dir = this.isPlayerServing ? 1 : -1;
+      const spd = CONFIG.SERVE_BASE_SPEED;
+      const isOpeningServe =
+        this.playerScore === 0 &&
+        this.opponentScore === 0 &&
+        this.playerGames === 0 &&
+        this.opponentGames === 0 &&
+        this.serveCount === 0;
+
+      let vx, vy;
+      switch (shotType) {
+        case SHOT_TYPES.SMASH: vx = dir * spd * 0.6;  vy = rand(-640, -560); break;
+        case SHOT_TYPES.DROP:  vx = dir * spd * 0.42; vy = rand(-600, -520); break;
+        default:               vx = dir * spd * 0.55; vy = rand(-640, -560); break;
+      }
+
+      const startX = server.x + dir * 25;
+      const startY = server.y - 40;
+      let limited;
+      if (isOpeningServe) {
+        limited = this._getOpeningServeVelocity(dir, startX, startY, spd);
+      } else if (this.isPlayerServing) {
+        const isDesktopPlayer = !!(window.matchMedia && window.matchMedia('(pointer:fine)').matches);
+        if (shotType === SHOT_TYPES.NORMAL) {
+          limited = this._getGuaranteedServeVelocity(dir, startX, startY, spd);
+        } else if (isDesktopPlayer) {
+          limited = this._getPerfectAIServeVelocity(dir, startX, startY, spd);
+        } else {
+          limited = this._limitServeVelocity(vx, vy, startX, startY, dir);
+          let sim = this._simulateBall(limited.vx, limited.vy, startX, startY);
+          if (!this._isServeSafe(sim, dir)) {
+            limited = this._getGuaranteedServeVelocity(dir, startX, startY, spd);
+            sim = this._simulateBall(limited.vx, limited.vy, startX, startY);
+            if (!this._isServeSafe(sim, dir)) {
+              limited = { vx: dir * spd * 0.46, vy: -760 };
+            }
+          }
+        }
+      } else {
+        limited = this._getPerfectAIServeVelocity(dir, startX, startY, spd);
+      }
+      vx = limited.vx;
+      vy = limited.vy;
+
+      this.ball.x = startX;
+      this.ball.y = startY;
+      this.ball.launch(vx, vy);
+      this.ball.active = true;
+      this.lastHitter = this.isPlayerServing ? 'player' : 'opponent';
+      this._serveJustLaunched = true;
+      this._serveGraceTimer = 0.5;
+      this.state = 'rally';
+      this.shotHint.style.opacity = '0';
+      this.audio.serve();
+      this.particles.emit(this.ball.x, this.ball.y, 10, '#fff', 80, 0.5);
+    }
+
+    _getOpeningServeVelocity(dir, x, y, baseSpeed) {
+      const vyCandidates = [-980, -940, -900, -860, -820, -780];
+      const speedFactors = [0.28, 0.32, 0.36, 0.40, 0.44];
+      let best = null;
+      let bestScore = Infinity;
+      for (const vy of vyCandidates) {
+        for (const factor of speedFactors) {
+          const vx = dir * baseSpeed * factor;
+          const sim = this._simulateBall(vx, vy, x, y);
+          if (!this._isServeSafe(sim, dir)) continue;
+          const score =
+            Math.abs((sim.yAtNet || CONFIG.NET_TOP) - (CONFIG.NET_TOP - CONFIG.SERVE_NET_CLEARANCE - 24)) +
+            Math.abs((sim.landingX || CONFIG.NET_X) - (CONFIG.NET_X + dir * 82)) * 0.18;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { vx, vy };
+          }
+        }
+      }
+      return best || { vx: dir * baseSpeed * 0.34, vy: -900 };
+    }
+
+    _getServeLandingBounds(dir) {
+      if (dir > 0) {
+        return {
+          left: CONFIG.NET_X + CONFIG.SERVE_RECEIVER_NEAR_MARGIN,
+          right: CONFIG.COURT_RIGHT - CONFIG.SERVE_RECEIVER_FAR_MARGIN
+        };
+      }
+      return {
+        left: CONFIG.COURT_LEFT + CONFIG.SERVE_RECEIVER_FAR_MARGIN,
+        right: CONFIG.NET_X - CONFIG.SERVE_RECEIVER_NEAR_MARGIN
+      };
+    }
+
+    _getAIServeZones(dir) {
+      const bounds = this._getServeLandingBounds(dir);
+      const mid = (bounds.left + bounds.right) / 2;
+      return [
+        { name: 'front', left: bounds.left, right: mid - 8 },
+        { name: 'back', left: mid + 8, right: bounds.right }
+      ];
+    }
+
+    _isServeSafe(sim, dir, boundsOverride) {
+      const safeNetY = CONFIG.NET_TOP - CONFIG.SERVE_NET_CLEARANCE;
+      const bounds = boundsOverride || this._getServeLandingBounds(dir);
+      return !!(
+        sim &&
+        sim.crossedNet &&
+        sim.yAtNet !== null &&
+        sim.yAtNet <= safeNetY &&
+        sim.landed &&
+        sim.landingX !== null &&
+        sim.landingX >= bounds.left &&
+        sim.landingX <= bounds.right &&
+        sim.minX >= CONFIG.COURT_LEFT + 2 &&
+        sim.maxX <= CONFIG.COURT_RIGHT - 2
+      );
+    }
+
+    _getGuaranteedServeVelocity(dir, x, y, baseSpeed) {
+      const bounds = this._getServeLandingBounds(dir);
+      const centerX = (bounds.left + bounds.right) / 2;
+      const vyCandidates = [-820, -780, -740, -700, -660, -620, -580];
+      const speedFactors = [0.38, 0.42, 0.46, 0.5, 0.54, 0.58, 0.62];
+      let best = null;
+      let bestScore = Infinity;
+
+      for (const vy of vyCandidates) {
+        for (const factor of speedFactors) {
+          const vx = dir * baseSpeed * factor;
+          const sim = this._simulateBall(vx, vy, x, y);
+          if (!this._isServeSafe(sim, dir)) continue;
+          const score =
+            Math.abs((sim.yAtNet || CONFIG.NET_TOP) - (CONFIG.NET_TOP - CONFIG.SERVE_NET_CLEARANCE - 10)) +
+            Math.abs((sim.landingX || centerX) - centerX) * 0.25;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { vx, vy };
+          }
+        }
+      }
+
+      return best || { vx: dir * baseSpeed * 0.46, vy: -780 };
+    }
+
+    _getPerfectAIServeVelocity(dir, x, y, baseSpeed) {
+      const zones = this._getAIServeZones(dir);
+      const primaryZone = zones[Math.random() < 0.5 ? 0 : 1];
+      const orderedZones = [primaryZone, zones.find((z) => z !== primaryZone)];
+      const vyCandidates = [-920, -880, -840, -800, -760, -720, -680, -640, -600, -560];
+      const speedFactors = [0.30, 0.34, 0.38, 0.42, 0.46, 0.50, 0.54, 0.58];
+      let best = null;
+      let bestScore = Infinity;
+
+      for (const zone of orderedZones) {
+        const zoneCenter = (zone.left + zone.right) / 2;
+        for (const vy of vyCandidates) {
+          for (const factor of speedFactors) {
+            const candidate = { vx: dir * baseSpeed * factor, vy };
+            const sim = this._simulateBall(candidate.vx, candidate.vy, x, y);
+            if (!this._isServeSafe(sim, dir, zone)) continue;
+            const score =
+              Math.abs((sim.landingX || zoneCenter) - zoneCenter) * 0.4 +
+              Math.abs((sim.yAtNet || CONFIG.NET_TOP) - (CONFIG.NET_TOP - CONFIG.SERVE_NET_CLEARANCE - 10));
+            if (score < bestScore) {
+              bestScore = score;
+              best = candidate;
+            }
+          }
+        }
+        if (best) return best;
+      }
+
+      let fallback = { vx: dir * baseSpeed * 0.42, vy: -820 };
+      for (let i = 0; i < 20; i++) {
+        const sim = this._simulateBall(fallback.vx, fallback.vy, x, y);
+        if (this._isServeSafe(sim, dir)) return fallback;
+        fallback = {
+          vx: fallback.vx * 0.96,
+          vy: fallback.vy - 16
+        };
+      }
+
+      return { vx: dir * baseSpeed * 0.36, vy: -900 };
+    }
+
+    _simulateBall(vx, vy, x, y) {
+      let px = x, py = y;
+      let pvx = vx, pvy = vy;
+      let minY = py, maxX = px, minX = px;
+      let crossedNet = false;
+      let yAtNet = null;
+      let landingX = null;
+      let landed = false;
+      const dt = 1 / 120;
+      for (let i = 0; i < 720; i++) {
+        const prevX = px;
+        const prevY = py;
+        const speed = Math.sqrt(pvx * pvx + pvy * pvy);
+        if (speed > 0.1) {
+          const dragForce = CONFIG.DRAG * speed * dt;
+          const ratio = Math.max(0, (speed - dragForce) / speed);
+          pvx *= ratio;
+          pvy *= ratio;
+        }
+        pvy += CONFIG.GRAVITY * dt;
+        const spd = Math.sqrt(pvx * pvx + pvy * pvy);
+        if (spd > CONFIG.MAX_SPEED) {
+          const ratio2 = CONFIG.MAX_SPEED / spd;
+          pvx *= ratio2;
+          pvy *= ratio2;
+        }
+        px += pvx * dt;
+        py += pvy * dt;
+        if (!crossedNet) {
+          const crossedFromLeft = prevX <= CONFIG.NET_X && px >= CONFIG.NET_X;
+          const crossedFromRight = prevX >= CONFIG.NET_X && px <= CONFIG.NET_X;
+          if (crossedFromLeft || crossedFromRight) {
+            const t = (CONFIG.NET_X - prevX) / Math.max(1e-6, px - prevX);
+            yAtNet = lerp(prevY, py, clamp(t, 0, 1));
+            crossedNet = true;
+          }
+        }
+        if (py < minY) minY = py;
+        if (px > maxX) maxX = px;
+        if (px < minX) minX = px;
+        if (pvy > 0 && py >= CONFIG.GROUND_Y - 1) {
+          const t = (CONFIG.GROUND_Y - prevY) / Math.max(1e-6, py - prevY);
+          landingX = lerp(prevX, px, clamp(t, 0, 1));
+          landed = true;
+          break;
+        }
+      }
+      return { minY, maxX, minX, crossedNet, yAtNet, landingX, landed };
+    }
+
+    _limitServeVelocity(vx, vy, x, y, dir) {
+      let nvx = vx, nvy = vy;
+      const CL = CONFIG.COURT_LEFT + 6;
+      const CR = CONFIG.COURT_RIGHT - 6;
+      const safeNetY = CONFIG.NET_TOP - CONFIG.SERVE_NET_CLEARANCE;
+      const landingBounds = this._getServeLandingBounds(dir);
+      for (let iter = 0; iter < 12; iter++) {
+        const sim = this._simulateBall(nvx, nvy, x, y);
+        let changed = false;
+        if (!sim.crossedNet || sim.yAtNet === null || sim.yAtNet > safeNetY) {
+          const needLift = sim.yAtNet === null ? 36 : Math.max(18, sim.yAtNet - safeNetY + 10);
+          nvy -= clamp(needLift * 2.1, 28, 85);
+          nvx *= 0.94;
+          changed = true;
+        }
+        if (!sim.landed || sim.landingX === null) {
+          nvx *= 0.96;
+          nvy += 10;
+          changed = true;
+        } else if (sim.landingX < landingBounds.left) {
+          const shortBy = landingBounds.left - sim.landingX;
+          nvx *= 1 + clamp(shortBy / 220, 0.03, 0.16);
+          nvy += clamp(shortBy * 0.18, 8, 34);
+          changed = true;
+        } else if (sim.landingX > landingBounds.right) {
+          const longBy = sim.landingX - landingBounds.right;
+          nvx *= 1 - clamp(longBy / 240, 0.03, 0.16);
+          nvy -= clamp(longBy * 0.12, 6, 28);
+          changed = true;
+        }
+        if (dir > 0 && sim.maxX > CR) {
+          const denom = Math.max(1e-6, sim.maxX - x);
+          const ratio = (CR - x) / denom;
+          nvx *= clamp(ratio, 0.55, 1);
+          changed = true;
+        } else if (dir < 0 && sim.minX < CL) {
+          const denom = Math.max(1e-6, x - sim.minX);
+          const ratio = (x - CL) / denom;
+          nvx *= clamp(ratio, 0.55, 1);
+          changed = true;
+        }
+        if (!changed) break;
+      }
+      return { vx: nvx, vy: nvy };
+    }
+
+    _getAIRallyLandingBounds() {
+      const margin = this.difficulty === 'nightmare' ? 16 : 12;
+      return {
+        left: CONFIG.PLAYER_MIN_X + margin,
+        right: CONFIG.PLAYER_MAX_X - margin
+      };
+    }
+
+    _isAIRallySafe(sim, boundsOverride) {
+      const bounds = boundsOverride || this._getAIRallyLandingBounds();
+      const safeNetY = CONFIG.NET_TOP - 6;
+      return !!(
+        sim &&
+        sim.crossedNet &&
+        sim.yAtNet !== null &&
+        sim.yAtNet <= safeNetY &&
+        sim.landed &&
+        sim.landingX !== null &&
+        sim.landingX >= bounds.left &&
+        sim.landingX <= bounds.right &&
+        sim.minX >= CONFIG.COURT_LEFT + 2 &&
+        sim.maxX <= CONFIG.COURT_RIGHT - 2
+      );
+    }
+
+    _getSmartAIReturnVelocity(shotType) {
+      const base = this._calcShotVelocity(this.opponent, shotType, -1);
+      const bounds = this._getAIRallyLandingBounds();
+      const defaultTarget = (bounds.left + bounds.right) / 2;
+      const desiredX = clamp(this.ai.decision && this.ai.decision.targetX ? this.ai.decision.targetX : defaultTarget, bounds.left, bounds.right);
+      const originX = this.ball.x;
+      const originY = this.ball.y;
+      const vxScales = this.difficulty === 'nightmare'
+        ? [0.78, 0.84, 0.9, 0.96, 1.02, 1.08, 1.14, 1.2]
+        : [0.84, 0.9, 0.96, 1.02, 1.08, 1.14];
+      const vyOffsets = shotType === SHOT_TYPES.DROP
+        ? [-110, -80, -50, -20, 0, 20, 45]
+        : [-95, -65, -35, 0, 28, 56, 84];
+      let best = null;
+      let bestScore = Infinity;
+
+      for (const scale of vxScales) {
+        for (const offset of vyOffsets) {
+          const candidate = { vx: base.vx * scale, vy: base.vy + offset };
+          const sim = this._simulateBall(candidate.vx, candidate.vy, originX, originY);
+          if (!this._isAIRallySafe(sim, bounds)) continue;
+          const landingX = sim.landingX === null ? defaultTarget : sim.landingX;
+          const netY = sim.yAtNet === null ? CONFIG.NET_TOP : sim.yAtNet;
+          const score =
+            Math.abs(landingX - desiredX) * 1.05 +
+            Math.abs(netY - (CONFIG.NET_TOP - 10)) * 0.32 +
+            Math.abs(scale - 1) * 18 +
+            Math.abs(offset) * 0.035;
+          if (score < bestScore) {
+            bestScore = score;
+            best = candidate;
+          }
+        }
+      }
+
+      if (best) return best;
+
+      let fallback = { vx: base.vx, vy: base.vy };
+      for (let i = 0; i < 14; i++) {
+        const sim = this._simulateBall(fallback.vx, fallback.vy, originX, originY);
+        if (this._isAIRallySafe(sim, bounds)) return fallback;
+        if (!sim.crossedNet || sim.yAtNet === null || sim.yAtNet > CONFIG.NET_TOP - 6) {
+          fallback.vx *= 0.96;
+          fallback.vy -= 22;
+          continue;
+        }
+        if (!sim.landed || sim.landingX === null) {
+          fallback.vx *= 0.94;
+          fallback.vy += 12;
+          continue;
+        }
+        if (sim.landingX < bounds.left) {
+          const longBy = bounds.left - sim.landingX;
+          fallback.vx *= 0.9;
+          fallback.vy -= clamp(longBy * 0.18, 8, 40);
+        } else if (sim.landingX > bounds.right) {
+          const shortBy = sim.landingX - bounds.right;
+          fallback.vx *= 1.08;
+          fallback.vy += clamp(shortBy * 0.14, 6, 28);
+        }
+      }
+
+      return fallback;
+    }
+
+    _updateRally(dt) {
+      if (this._serveJustLaunched) {
+        this._serveGraceTimer -= dt;
+        if (this._serveGraceTimer <= 0) this._serveJustLaunched = false;
+      }
+
+      this.ball.update(dt);
+      if (this._pendingNetFault) {
+        this._pendingNetFault.timer -= dt;
+      }
+
+      // ---- 玩家（左）2D移动：左右跑 + 跳跃 ----
+      const moveDir = this.input.getMoveDir();
+      this.player.groundY = CONFIG.PLAYER_Y_GROUND;
+
+      let px = this.player.x;
+      if (Math.abs(moveDir.x) > 0.05) {
+        px = this.player.x + moveDir.x * CONFIG.PLAYER_SPEED * 0.14;
+      }
+      px = clamp(px, CONFIG.PLAYER_MIN_X, CONFIG.PLAYER_MAX_X);
+      this.player.moveToX(px, CONFIG.PLAYER_SPEED, dt);
+      // 跳跃：上推摇杆或W键
+      if (moveDir.y < -0.3) this.player.jump(520);
+
+      // ---- 玩家击球 ----
+      this._playerInHitRange = false;
+      if (!this._pendingNetFault && this.ball.active && this._playerHitCooldown <= 0 && this.ball.x < CONFIG.NET_X + 10) {
+        const hp = this.player.getHitPosition();
+        if (dist(this.ball.x, this.ball.y, hp.x, hp.y) < CONFIG.HIT_RANGE_X) {
+          this._playerInHitRange = true;
+          if (this.input.hasShot(160)) {
+            const shot = this.input.consumeShot(160);
+            if (shot) this._playerHit(shot);
+          }
+        }
+      }
+
+      // ---- AI（右）2D移动 ----
+      this.ai.update(this.ball, this.opponent, dt);
+      this.opponent.groundY = CONFIG.OPPONENT_Y_GROUND;
+      this.opponent.moveToX(this.ai.targetX, CONFIG.AI_SPEED, dt);
+      // AI跳跃（球高时自动跳）
+      if (this.ai.shouldJump && this.opponent.onGround) {
+        this.opponent.jump(480);
+        this.ai.shouldJump = false;
+      }
+
+      if (!this._pendingNetFault && this.ball.active && this._opponentHitCooldown <= 0 && this.ball.x > CONFIG.NET_X - 10 && this.ai.getHitInfo().shouldHit) {
+        const ahp = this.opponent.getHitPosition();
+        if (dist(this.ball.x, this.ball.y, ahp.x, ahp.y) < CONFIG.HIT_RANGE_X + 12) {
+          this._opponentHit(this.ai.getHitInfo().type);
+        }
+      }
+
+      this._checkBallOut();
+      this._checkBallLanding();
+      this._checkBallNet();
+      if (this._pendingNetFault && this._pendingNetFault.timer <= 0) {
+        this._awardPoint(this._pendingNetFault.winner, this._pendingNetFault.reason);
+      }
+    }
+
+    _calcShotVelocity(hitter, shotType, dir) {
+      const hp = hitter.getHitPosition();
+      const incomingX = Math.abs(this.ball.vx);
+      const incomingY = this.ball.vy;
+      const contactLift = clamp((this.ball.y - hp.y) / 70, -1, 1);
+      const contactForward = clamp((this.ball.x - hp.x) / Math.max(1, CONFIG.HIT_RANGE_X), -1, 1);
+
+      let speedBase;
+      let speedCarry;
+      let vyBase;
+      let liftFactor;
+      let vyCarry;
+
+      switch (shotType) {
+        case SHOT_TYPES.SMASH:
+          speedBase = CONFIG.SMASH_SPEED * (0.78 + Math.max(0, contactForward) * 0.08);
+          speedCarry = incomingX * 0.22;
+          vyBase = -170 - rand(0, 40);
+          liftFactor = 135;
+          vyCarry = clamp(incomingY * 0.18, -35, 70);
+          if (hitter && hitter.isPlayer) {
+            speedBase *= 1.12;
+            vyBase -= 28;
+          }
+          break;
+        case SHOT_TYPES.DROP:
+          speedBase = CONFIG.DROP_SPEED * (0.92 + Math.max(0, contactForward) * 0.05);
+          speedCarry = incomingX * 0.08;
+          vyBase = -245 - rand(0, 35);
+          liftFactor = 120;
+          vyCarry = clamp(incomingY * 0.1, -20, 40);
+          break;
+        default:
+          speedBase = CONFIG.NORMAL_SPEED * (0.95 + Math.max(0, contactForward) * 0.07);
+          speedCarry = incomingX * 0.18;
+          vyBase = -340 - rand(0, 45);
+          liftFactor = 145;
+          vyCarry = clamp(incomingY * 0.16, -30, 55);
+      }
+
+      const vx = dir * clamp(speedBase + speedCarry, CONFIG.DROP_SPEED * 0.9, CONFIG.MAX_SPEED * 0.92);
+      const vy = clamp(vyBase - contactLift * liftFactor + vyCarry, -620, 180);
+      return { vx, vy };
+    }
+
+    _playerHit(shotType) {
+      this.player.setHit(shotType);
+      const shot = this._calcShotVelocity(this.player, shotType, 1);
+
+      switch (shotType) {
+        case SHOT_TYPES.SMASH:
+          this.audio.hitSmash(); this._shake(8, 0.25);
+          this.particles.emit(this.ball.x, this.ball.y, 25, '#ff4444', 180, 0.5);
+          break;
+        case SHOT_TYPES.DROP:
+          this.audio.hitDrop();
+          this.particles.emit(this.ball.x, this.ball.y, 8, '#90caf9', 60, 0.3);
+          break;
+        default:
+          this.audio.hitNormal();
+          this.particles.emit(this.ball.x, this.ball.y, 15, '#ffd700', 110, 0.45);
+      }
+      this.ball.vx = shot.vx;
+      this.ball.vy = shot.vy;
+      this.ball.angularVel = shot.vx * 0.018;
+      this.lastHitter = 'player';
+      this._playerHitCooldown = 0.08;
+    }
+
+    _opponentHit(shotType) {
+      this.opponent.setHit(shotType);
+      const shot = this._getSmartAIReturnVelocity(shotType);
+
+      switch (shotType) {
+        case SHOT_TYPES.SMASH:
+          this.audio.hitSmash(); this._shake(6, 0.2);
+          this.particles.emit(this.ball.x, this.ball.y, 22, '#ff4444', 160, 0.45);
+          break;
+        case SHOT_TYPES.DROP:
+          this.audio.hitDrop();
+          this.particles.emit(this.ball.x, this.ball.y, 7, '#90caf9', 55, 0.28);
+          break;
+        default:
+          this.audio.hitNormal();
+          this.particles.emit(this.ball.x, this.ball.y, 13, '#ffd700', 100, 0.4);
+      }
+      this.ball.vx = shot.vx;
+      this.ball.vy = shot.vy;
+      this.ball.angularVel = shot.vx * 0.018;
+      this.lastHitter = 'opponent';
+      this._opponentHitCooldown = this.difficulty === 'nightmare' ? 0.08 : 0.12;
+    }
+
+    _checkBallOut() {
+      if (!this.ball.active) return;
+      const b = this.ball;
+      // 只判定左右边界，顶部和底部不再作为出界条件
+      if (b.x < CONFIG.COURT_LEFT - 5 || b.x > CONFIG.COURT_RIGHT + 5) {
+        this.ball.active = false;
+        if (this._pendingNetFault) {
+          this._awardPoint(this._pendingNetFault.winner, this._pendingNetFault.reason);
+        } else {
+          this._awardPoint(this.lastHitter === 'player' ? 'opponent' : 'player', '出界');
+        }
+      }
+    }
+
+    _checkBallLanding() {
+      if (!this.ball.active) return;
+      const b = this.ball;
+      const inX = b.x >= CONFIG.COURT_LEFT && b.x <= CONFIG.COURT_RIGHT;
+      if (!inX) return;
+
+      // 球落到地面（vy>0 表示下落，y >= GROUND_Y）
+      if (b.vy > 0 && b.y >= CONFIG.GROUND_Y - 5) {
+        if (this._pendingNetFault) {
+          this._awardPoint(this._pendingNetFault.winner, this._pendingNetFault.reason);
+          return;
+        }
+        if (b.x < CONFIG.NET_X) {
+          // 落在左半场（玩家场地）→ 对手得分
+          this._awardPoint('opponent', '球落在己方场地');
+        } else {
+          // 落在右半场（对手场地）→ 玩家得分
+          this._awardPoint('player', '球落在对方场地');
+        }
+      }
+    }
+
+    _checkBallNet() {
+      if (!this.ball.active || this._serveJustLaunched || this._pendingNetFault) return;
+
+      const prevX = this.ball.prevX;
+      const prevY = this.ball.prevY;
+      const currX = this.ball.x;
+      const currY = this.ball.y;
+      const crossedFromLeft = prevX <= CONFIG.NET_X && currX >= CONFIG.NET_X;
+      const crossedFromRight = prevX >= CONFIG.NET_X && currX <= CONFIG.NET_X;
+      if (!crossedFromLeft && !crossedFromRight) return;
+
+      const denom = currX - prevX;
+      const t = Math.abs(denom) < 1e-6 ? 0 : clamp((CONFIG.NET_X - prevX) / denom, 0, 1);
+      const impactY = lerp(prevY, currY, t);
+
+      // 只有真正高过网顶，球才能穿过中线；否则一律算撞网
+      if (impactY >= CONFIG.NET_TOP - 2 && impactY < CONFIG.GROUND_Y) {
+        const winner = this.lastHitter === 'player' ? 'opponent' : 'player';
+        this.ball.x = CONFIG.NET_X + (crossedFromLeft ? -5 : 5);
+        this.ball.y = clamp(impactY, CONFIG.NET_TOP - 2, CONFIG.GROUND_Y - 2);
+        this.ball.vx = (crossedFromLeft ? -1 : 1) * Math.max(36, Math.abs(this.ball.vx) * 0.16);
+        this.ball.vy = Math.min(-70, -Math.max(58, Math.abs(this.ball.vy) * 0.18));
+        this.ball.angularVel = this.ball.vx * 0.014;
+        this._pendingNetFault = {
+          winner,
+          reason: '球撞网',
+          timer: 1.0
+        };
+        this.audio.net();
+        this.particles.emit(CONFIG.NET_X, this.ball.y, 12, '#fff', 55, 0.42);
+      }
+    }
+
+    _awardPoint(winner, reason) {
+      this._pendingNetFault = null;
+      this.ball.active = false;
+      this.pointWinner = winner;
+      this.pointReason = reason;
+
+      if (winner === 'player') {
+        this.playerScore++;
+        this.player.state = 'celebrate';
+        this.opponent.state = 'sad';
+        this.audio.score();
+        this.particles.emit(this.player.x, this.player.y - 50, 25, '#ffd700', 120, 0.8);
+      } else {
+        this.opponentScore++;
+        this._opponentCaptchaPoints++;
+        this.opponent.state = 'celebrate';
+        this.player.state = 'sad';
+        this.audio.lose();
+      }
+
+      this.state = 'point';
+      this.stateTimer = 1.5;
+
+      // 更新发球计数
+      this.serveCount++;
+      if (this.serveCount >= CONFIG.SERVES_PER_TURN) {
+        this.serveCount = 0;
+        this.isPlayerServing = !this.isPlayerServing;
+      }
+
+      // 检查比赛是否结束
+      this._checkGameEnd();
+      this._updateScoreDisplay();
+      if (this.difficulty !== 'rookie' && winner === 'opponent' && this._opponentCaptchaPoints >= 2) {
+        this._opponentCaptchaPoints = 0;
+        this._openCaptchaChallenge();
+      }
+    }
+
+    _checkGameEnd() {
+      const p = this.playerScore;
+      const o = this.opponentScore;
+      const winThreshold = this.difficulty === 'rookie' ? 3 : CONFIG.POINTS_TO_WIN;
+      const maxPoints = this.difficulty === 'rookie' ? 3 : CONFIG.MAX_POINTS;
+
+      if (p >= winThreshold && p - o >= CONFIG.MIN_LEAD) {
+        this._winGame('player');
+      } else if (o >= winThreshold && o - p >= CONFIG.MIN_LEAD) {
+        this._winGame('opponent');
+      } else if (p >= maxPoints) {
+        this._winGame('player');
+      } else if (o >= maxPoints) {
+        this._winGame('opponent');
+      }
+    }
+
+    _winGame(winner) {
+      if (winner === 'player') {
+        this.playerGames++;
+      } else {
+        this.opponentGames++;
+      }
+
+      this.audio.win();
+
+      const unlockedRookieMode = winner === 'player' && this.difficulty === 'rookie' && !this.rookieModeDone;
+      if (unlockedRookieMode) {
+        this._saveRookieModeDone();
+      }
+
+      if (this.playerGames >= CONFIG.MAX_GAMES || this.opponentGames >= CONFIG.MAX_GAMES) {
+        // 比赛结束
+        this.state = 'matchOver';
+        this.stateTimer = 3;
+        const endAction = this.difficulty === 'rookie' ? 'backToTitle' : 'restart';
+        this._showMessage(
+          this.playerGames >= CONFIG.MAX_GAMES
+            ? (unlockedRookieMode ? '🎓 新手模式完成，其他模式已解锁！' : '🏆 恭喜你赢得比赛！')
+            : '😢 对手赢得了比赛',
+          this.playerGames >= CONFIG.MAX_GAMES && unlockedRookieMode
+            ? `比分 ${this.playerScore} : ${this.opponentScore} · 主页已开放其他模式`
+            : `比分 ${this.playerScore} : ${this.opponentScore}`,
+          endAction
+        );
+      } else {
+        // 一局结束
+        this.state = 'gameOver';
+        this.stateTimer = 2.5;
+        this._showMessage(
+          winner === 'player' ? '🎉 你赢了这一局！' : '😞 对手赢了一局',
+          `局分 ${this.playerGames} : ${this.opponentGames}`,
+          false
+        );
+      }
+
+      this._updateScoreDisplay();
+    }
+
+    _updatePoint(dt) {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        if (this.state === 'point') {
+          this._resetForNextPoint();
+        }
+      }
+    }
+
+    _updateGameOver(dt) {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this._resetForNewGame();
+        this._hideMessage();
+      }
+    }
+
+    _updateMatchOver(dt) {
+      this.stateTimer -= dt;
+      this.player.state = this.playerGames >= CONFIG.MAX_GAMES ? 'celebrate' : 'sad';
+      this.opponent.state = this.opponentGames >= CONFIG.MAX_GAMES ? 'celebrate' : 'sad';
+    }
+
+    _resetForNextPoint() {
+      // 玩家=左，对手=右，都在地面上
+      this.ball.reset(CONFIG.PLAYER_X + 30, CONFIG.PLAYER_Y_GROUND - 40);
+      this._pendingNetFault = null;
+      this.player.x = this.player.targetX = CONFIG.PLAYER_X;
+      this.player.y = CONFIG.PLAYER_Y_GROUND;
+      this.player.state = 'idle';
+      this.player.onGround = true;
+      this.player.jumpVy = 0;
+      this.opponent.x = this.opponent.targetX = CONFIG.OPPONENT_X;
+      this.opponent.y = CONFIG.OPPONENT_Y_GROUND;
+      this.opponent.state = 'idle';
+      this.opponent.onGround = true;
+      this.opponent.jumpVy = 0;
+      this.state = 'serve';
+      this._serveCountdown = this.isPlayerServing ? 3.0 : 0;
+      this.stateTimer = this.isPlayerServing ? 3.0 : rand(0.8, 1.5);
+      this._playerHitCooldown = 0;
+      this._opponentHitCooldown = 0;
+      this.ai.reset();
+      this.particles.clear();
+      this._syncHudVisibility();
+      this.shotHint.style.opacity = '1';
+      this.shotHint.textContent = this.isPlayerServing ? '准备发球...' : '对手发球中...';
+      this._focusGameInput();
+    }
+
+    _resetForNewGame() {
+      this._closeCaptchaChallenge(false);
+      this.playerScore = 0;
+      this.opponentScore = 0;
+      this.serveCount = 0;
+      this.isPlayerServing = true;
+      this.lastHitter = null;
+      this.pointWinner = null;
+      this._pendingNetFault = null;
+      this._opponentCaptchaPoints = 0;
+      this.player.x = this.player.targetX = CONFIG.PLAYER_X;
+      this.player.y = CONFIG.PLAYER_Y_GROUND;
+      this.player.state = 'idle';
+      this.player.onGround = true;
+      this.player.jumpVy = 0;
+      this.opponent.x = this.opponent.targetX = CONFIG.OPPONENT_X;
+      this.opponent.y = CONFIG.OPPONENT_Y_GROUND;
+      this.opponent.state = 'idle';
+      this.opponent.onGround = true;
+      this.opponent.jumpVy = 0;
+      this.ai.reset();
+      this.particles.clear();
+      this.ball.reset(CONFIG.PLAYER_X + 30, CONFIG.PLAYER_Y_GROUND - 40);
+      this.state = 'serve';
+      this._serveCountdown = 3.0;
+      this.stateTimer = 3.0;
+      this._playerHitCooldown = 0;
+      this._opponentHitCooldown = 0;
+      this._updateScoreDisplay();
+      this._syncHudVisibility();
+      this.shotHint.style.opacity = '1';
+      this.shotHint.textContent = '⏳ 3 秒后发球';
+      this._focusGameInput();
+    }
+
+    _startMatch() {
+      if (this._isDifficultyLocked(this.difficulty)) {
+        this.difficulty = 'rookie';
+        this._applyDifficulty();
+      }
+      this._closeCaptchaChallenge(false);
+      this.playerScore = 0;
+      this.opponentScore = 0;
+      this.playerGames = 0;
+      this.opponentGames = 0;
+      this.serveCount = 0;
+      this.isPlayerServing = true;
+      this.lastHitter = null;
+      this.pointWinner = null;
+      this._pendingNetFault = null;
+      this._opponentCaptchaPoints = 0;
+      this.player.x = this.player.targetX = CONFIG.PLAYER_X;
+      this.player.y = CONFIG.PLAYER_Y_GROUND;
+      this.player.state = 'idle';
+      this.opponent.x = this.opponent.targetX = CONFIG.OPPONENT_X;
+      this.opponent.y = CONFIG.OPPONENT_Y_GROUND;
+      this.opponent.state = 'idle';
+      this.ai.reset();
+      this.particles.clear();
+      this.ball.reset(CONFIG.PLAYER_X + 30, CONFIG.PLAYER_Y_GROUND - 40);
+      this.state = 'serve';
+      this._serveCountdown = 3.0;
+      this.stateTimer = 3.0;
+      this._playerHitCooldown = 0;
+      this._opponentHitCooldown = 0;
+      this._applyDifficulty();
+      this._hideMessage();
+      this._updateScoreDisplay();
+      this._syncHudVisibility();
+      this.shotHint.style.opacity = '1';
+      this.shotHint.textContent = '⏳ 3 秒后发球';
+      this._focusGameInput();
+    }
+
+    restartMatch() {
+      this._startMatch();
+    }
+
+    _applyDifficulty() {
+      const d = DIFFICULTY[this.difficulty];
+      CONFIG.AI_SPEED = d.AI_SPEED;
+      CONFIG.AI_REACTION_TIME = d.AI_REACTION;
+      CONFIG.AI_ERROR_RATE = d.AI_ERROR;
+      CONFIG.AI_AGGRESSION = d.AI_AGGRO;
+      CONFIG.AI_HIT_CHANCE = d.AI_HIT_CHANCE;
+    }
+
+    setDifficulty(level) {
+      if (DIFFICULTY[level] && !this._isDifficultyLocked(level)) {
+        this.difficulty = level;
+        this._applyDifficulty();
+        try { localStorage.setItem(this._prefs.difficulty, level); } catch(e) {}
+      }
+    }
+
+    _shake(amount, duration) {
+      this.shakeAmount = Math.max(this.shakeAmount, amount);
+      this.shakeDuration = Math.max(this.shakeDuration, duration);
+    }
+
+    // ==================== 渲染 ====================
+    _render() {
+      const ctx = this.ctx;
+      const cw = this.canvas.width;
+      const ch = this.canvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      ctx.clearRect(0, 0, cw, ch);
+
+      // 应用缩放和居中
+      ctx.save();
+      const scaleX = cw / CONFIG.VW;
+      const scaleY = ch / CONFIG.VH;
+
+      // 屏幕震动
+      let sx = 0, sy = 0;
+      if (this.shakeAmount > 0.1) {
+        sx = (Math.random() - 0.5) * this.shakeAmount * 2;
+        sy = (Math.random() - 0.5) * this.shakeAmount * 2;
+      }
+
+      ctx.translate(sx, sy);
+      ctx.scale(scaleX, scaleY);
+
+      // 渲染球场
+      this.court.render(ctx, CONFIG.VW, CONFIG.VH);
+
+      // 发球倒计时大字
+      if (this._serveCountdown > 0 && this.state === 'serve') {
+        const cd = Math.ceil(this._serveCountdown);
+        const alpha = this._serveCountdown % 1; // 小数部分用于缩放动画
+        const sc = 1 + (1 - alpha) * 0.6;
+
+        ctx.save();
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${72 * sc}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 12;
+        ctx.fillText(cd, CONFIG.VW / 2, CONFIG.VH / 2);
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      // 渲染对手（先画，在球网后方）
+      this.opponent.render(ctx);
+
+      // 渲染球网覆盖层（半透明遮罩模拟网后效果）
+      // 球网已经画过了，不需要额外处理
+
+      // 渲染玩家
+      this.player.render(ctx);
+
+      // 击球范围提示：球在可击打范围时，球拍处显示微光
+      if (this._playerInHitRange && this.state === 'rally') {
+        const hp = this.player.getHitPosition();
+        const pulse = Math.sin(performance.now() / 150) * 0.3 + 0.5;
+        ctx.strokeStyle = `rgba(255,215,0,${pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, CONFIG.HIT_RANGE_X, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${pulse * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 渲染羽毛球
+      this.ball.render(ctx);
+
+      // 渲染粒子
+      this.particles.render(ctx);
+
+      // 渲染虚拟摇杆（手机端）
+      this.input.renderJoystick(ctx, CONFIG.VW, CONFIG.VH);
+
+      // 渲染标题画面
+      if (this.state === 'title') {
+        this._renderTitle(ctx);
+      } else if (this.state === 'tutorial') {
+        this._renderTutorial(ctx);
+      }
+
+      ctx.restore();
+    }
+
+    _renderTitle(ctx) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+
+      // 标题
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🏸 火柴人打羽毛球', CONFIG.VW / 2, CONFIG.VH * 0.18);
+
+      // 难度选择区
+      const btnW = 66, btnH = 36, gap = 8;
+      const totalW = btnW * 5 + gap * 4;
+      const startX = (CONFIG.VW - totalW) / 2;
+      const diffY = CONFIG.VH * 0.32;
+
+      ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillText(this.rookieModeDone ? '选择难度' : '先完成新手模式，再解锁其他模式', CONFIG.VW / 2, diffY - 16);
+
+      const levels = ['rookie', 'easy', 'medium', 'hard', 'nightmare'];
+      const colors = { rookie: '#34c759', easy: '#4caf50', medium: '#ff9800', hard: '#f44336', nightmare: '#7c4dff' };
+      const labels = { rookie: '🐣 新手', easy: '😊 简单', medium: '😐 中等', hard: '😤 困难', nightmare: '👹 噩梦' };
+
+      levels.forEach((lv, i) => {
+        const bx = startX + i * (btnW + gap);
+        const selected = this.difficulty === lv;
+        const locked = this._isDifficultyLocked(lv);
+        ctx.fillStyle = locked ? 'rgba(255,255,255,0.08)' : (selected ? colors[lv] : 'rgba(255,255,255,0.2)');
+        ctx.strokeStyle = locked ? 'rgba(255,255,255,0.15)' : (selected ? '#fff' : 'rgba(255,255,255,0.3)');
+        ctx.lineWidth = selected ? 2.5 : 1;
+        drawRoundRect(ctx, bx, diffY, btnW, btnH, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = locked ? 'rgba(255,255,255,0.45)' : '#fff';
+        ctx.font = `bold ${selected ? 12 : 11}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillText(labels[lv], bx + btnW / 2, diffY + btnH / 2 + 5);
+        if (locked) {
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.fillText('锁', bx + btnW - 12, diffY + 13);
+        }
+      });
+
+      ctx.fillStyle = 'rgba(255, 225, 120, 0.9)';
+      ctx.font = 'bold 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('别笑，你也过不了噩梦模式', CONFIG.VW / 2, diffY + 62);
+
+      if (!this.rookieModeDone) {
+        ctx.fillStyle = 'rgba(120, 235, 180, 0.92)';
+        ctx.font = 'bold 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText('先打赢一次新手模式，主页才会解锁其他模式', CONFIG.VW / 2, diffY + 84);
+      }
+
+      // 存储按钮位置用于点击检测
+      this._diffButtons = levels.map((lv, i) => ({
+        level: lv,
+        x: startX + i * (btnW + gap),
+        y: diffY,
+        w: btnW,
+        h: btnH
+      }));
+
+      // 操作说明
+      const isMobile = 'ontouchstart' in window;
+      const instructions = isMobile
+        ? ['🕹️ 左侧按下即摇杆移动', '👉 右半区单击 = 正常击球', '👉👉 右半区双击 = 扣杀']
+        : ['⌨️ A/D 左右移动  W=跳跃', '⌨️ J=正常  空格=扣杀  K=吊球', '🖱️ 左键单击=正常  双击=扣杀', '🖱️ 右键=吊球', 'M 静音  P 暂停'];
+      ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      instructions.forEach((txt, i) => {
+        ctx.fillText(txt, CONFIG.VW / 2, CONFIG.VH * 0.56 + i * 24);
+      });
+
+      // 开始按钮（脉动）
+      const startBtnX = CONFIG.VW / 2 - 60;
+      const startBtnY = CONFIG.VH * 0.74;
+      const pulse = Math.sin(performance.now() / 500) * 3;
+      ctx.fillStyle = '#ff6b6b';
+      drawRoundRect(ctx, startBtnX, startBtnY, 120, 44 + pulse, 22);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 18px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('任意键开始', CONFIG.VW / 2, startBtnY + 29 + pulse / 2);
+
+      // 存储开始按钮位置
+      this._startBtnRect = { x: startBtnX, y: startBtnY, w: 120, h: 44 };
+
+      // 装饰火柴人
+      const demoX = CONFIG.VW / 2;
+      const demoY = CONFIG.VH * 0.85;
+      const demo = new Stickman(demoX, demoY, true);
+      demo.state = 'idle';
+      demo.animTime = performance.now() / 1000;
+      demo.render(ctx);
+    }
+
+    _renderTutorial(ctx) {
+      const step = TUTORIAL_STEPS[this.tutorialStep] || TUTORIAL_STEPS[0];
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, CONFIG.VW, CONFIG.VH);
+
+      const cardW = 318;
+      const cardH = 232;
+      const cardX = CONFIG.VW / 2 - cardW / 2;
+      const cardY = CONFIG.VH / 2 - cardH / 2;
+      drawRoundRect(ctx, cardX, cardY, cardW, cardH, 24);
+      ctx.fillStyle = 'rgba(12,18,36,0.94)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#8fd0ff';
+      ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`新手教程 ${this.tutorialStep + 1} / ${TUTORIAL_STEPS.length}`, CONFIG.VW / 2, cardY + 28);
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(step.title, CONFIG.VW / 2, cardY + 62);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      wrapText(ctx, step.body, CONFIG.VW / 2, cardY + 92, cardW - 42, 22);
+
+      step.tips.forEach((txt, i) => {
+        drawRoundRect(ctx, cardX + 22, cardY + 132 + i * 34, cardW - 44, 26, 13);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fill();
+        ctx.fillStyle = '#d7ebff';
+        ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(txt, CONFIG.VW / 2, cardY + 149 + i * 34);
+      });
+
+      for (let i = 0; i < TUTORIAL_STEPS.length; i++) {
+        ctx.beginPath();
+        ctx.arc(CONFIG.VW / 2 - 30 + i * 20, cardY + cardH - 34, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = i === this.tutorialStep ? '#53a2ff' : 'rgba(255,255,255,0.2)';
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#ffcf66';
+      ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(this.tutorialStep >= TUTORIAL_STEPS.length - 1 ? '按任意键开始正式比赛' : '按任意键或轻触继续', CONFIG.VW / 2, cardY + cardH - 12);
+    }
+
+    // ==================== UI方法 ====================
+    _showPauseMessage() {
+      this.messageOverlay.classList.add('show');
+      this.messageOverlay.innerHTML =
+        '<div>⏸ 已暂停</div>' +
+        '<div class="subtitle">按 P / Esc 继续</div>' +
+        '<div style="margin-top:16px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">' +
+        '<button onclick="window._gameResume()">继续</button>' +
+        '<button style="background:#4d8dff" onclick="window._gameBackToTitle()">退出主界面</button>' +
+        '</div>';
+    }
+
+    _showMessage(title, subtitle, actionType) {
+      this.messageOverlay.classList.add('show');
+      let html = `<div>${title}</div>`;
+      if (subtitle) html += `<div class="subtitle">${subtitle}</div>`;
+      if (actionType === true || actionType === 'restart') {
+        html += '<button id="restartBtn" onclick="window._gameRestart()">再来一局</button>';
+      } else if (actionType === 'backToTitle') {
+        html += '<button id="confirmBtn" style="background:#4d8dff" onclick="window._gameBackToTitle()">确定</button>';
+      }
+      html += '<button style="background:#4d8dff;margin-left:12px" onclick="window._gameBackToTitle()">回到主菜单</button>';
+      this.messageOverlay.innerHTML = html;
+    }
+
+    _hideMessage() {
+      const active = document.activeElement;
+      if (active && this.messageOverlay && this.messageOverlay.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+      }
+      this.messageOverlay.classList.remove('show');
+      this.messageOverlay.innerHTML = '';
+      this._focusGameInput();
+    }
+
+    _openCaptchaChallenge() {
+      if (this._captchaActive || !this.captchaOverlay || !this.captchaFrame) return;
+      this._captchaActive = true;
+      this._captchaReturnState = this.state;
+      this.state = 'captcha';
+      const level = Math.floor(Math.random() * 5);
+      const labels = ['第一关', '第二关', '第三关', '第四关', '第五关'];
+      this._captchaPendingLevel = level;
+      this._captchaPendingLabel = labels[level];
+      this.captchaOverlay.classList.add('show-intro');
+      this.captchaFrame.src = 'about:blank';
+      this._syncHudVisibility();
+      this._syncCaptchaOrientationPrompt();
+      this.captchaOverlay.classList.add('show');
+      this.captchaOverlay.setAttribute('aria-hidden', 'false');
+      this.shotHint.style.opacity = '0';
+    }
+
+    _beginCaptchaChallenge() {
+      if (!this._captchaActive || !this.captchaOverlay || !this.captchaFrame) return;
+      if (this.captchaOverlay.classList.contains('await-portrait')) return;
+      this.captchaOverlay.classList.remove('show-intro');
+      if (this.captchaTitle) {
+        this.captchaTitle.textContent = `🤖 对手得分，完成${this._captchaPendingLabel}人机验证后继续比赛`;
+      }
+      this.captchaFrame.src = `./captcha_game/index.html?embed=1&single=1&level=${this._captchaPendingLevel}&t=${Date.now()}`;
+    }
+
+    _closeCaptchaChallenge(restoreState = true) {
+      if (!this.captchaOverlay || !this.captchaFrame) return;
+      this.captchaOverlay.classList.remove('show');
+      this.captchaOverlay.classList.remove('await-portrait');
+      this.captchaOverlay.classList.remove('show-intro');
+      this.captchaOverlay.setAttribute('aria-hidden', 'true');
+      const prevState = this._captchaReturnState;
+      this._captchaReturnState = null;
+      this._captchaActive = false;
+      const frame = this.captchaFrame;
+      window.setTimeout(() => {
+        if (frame && !this._captchaActive && frame.src && frame.src !== 'about:blank') {
+          frame.src = 'about:blank';
+        }
+      }, 220);
+      if (restoreState && prevState) {
+        this.state = prevState;
+        this._syncHudVisibility();
+        this._syncRotateHint();
+        this.lastTime = performance.now();
+      }
+      window.setTimeout(() => this._focusGameInput(), 0);
+    }
+
+    _handleCaptchaMessage(event) {
+      if (!this._captchaActive || !this.captchaFrame) return;
+      if (event.source !== this.captchaFrame.contentWindow) return;
+      const data = event.data || {};
+      if (data.source !== 'offline-human-check') return;
+      if (data.type === 'captcha-force-return') {
+        if (this.captchaTitle) this.captchaTitle.textContent = '⚠️ 已强制返回比赛...';
+        this._closeCaptchaChallenge(true);
+        if (this.state !== 'title') {
+          this._syncHudVisibility();
+        }
+        return;
+      }
+      if (data.type !== 'captcha-success') return;
+      if (this.captchaTitle) this.captchaTitle.textContent = '✅ 验证通过，正在返回比赛...';
+      this._closeCaptchaChallenge(true);
+      if (this.state !== 'title') {
+        this._syncHudVisibility();
+      }
+    }
+
+    _showTitle() {
+      // 标题画面由 canvas 绘制，不显示 HTML 覆盖层
+      this.state = 'title';
+      this.shotHint.style.opacity = '0';
+      this._syncHudVisibility();
+    }
+
+    _showError() {
+      const el = document.getElementById('errorMsg');
+      if (el) el.style.display = 'block';
+    }
+
+    _updateScoreDisplay() {
+      document.getElementById('scorePlayer').textContent = this.playerScore;
+      document.getElementById('scoreOpponent').textContent = this.opponentScore;
+
+      // 局分指示灯：左边为玩家赢的局，右边为对手赢的局
+      const dots = document.querySelectorAll('#gameDots .game-dot');
+      dots.forEach(dot => dot.classList.remove('won'));
+      // 玩家赢的局（从左开始亮）
+      for (let i = 0; i < this.playerGames && i < dots.length; i++) {
+        dots[i].classList.add('won');
+      }
+      // 对手赢的局（从右开始亮）
+      for (let i = 0; i < this.opponentGames && i < dots.length; i++) {
+        dots[dots.length - 1 - i].classList.add('won');
+      }
+
+      // 发球指示器
+      document.getElementById('servePlayer').style.display = this.isPlayerServing ? 'inline' : 'none';
+      document.getElementById('serveOpponent').style.display = !this.isPlayerServing ? 'inline' : 'none';
+    }
+  }
+
+  // ==================== 全局引用（供按钮回调） ====================
+  let gameInstance = null;
+
+  window._gameRestart = function() {
+    if (gameInstance) gameInstance.restartMatch();
+  };
+
+  window._gameResume = function() {
+    if (gameInstance) gameInstance.togglePause();
+  };
+
+  window._gameBackToTitle = function() {
+    if (gameInstance) gameInstance.returnToTitle();
+  };
+
+  // ==================== 启动 ====================
+  window.addEventListener('DOMContentLoaded', () => {
+    gameInstance = new Game();
+    gameInstance.start();
+  });
+
+  // ==================== 顶层错误捕获 ====================
+  } catch (e) {
+    console.error('游戏初始化失败:', e);
+    const el = document.getElementById('errorMsg');
+    if (el) el.style.display = 'block';
+  }
+})();
+</script>
+</body>
+</html>
